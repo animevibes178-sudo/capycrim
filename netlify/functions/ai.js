@@ -1,11 +1,12 @@
-// Netlify Function: /.netlify/functions/ai
+// Netlify Function & Express AI Handler: /.netlify/functions/ai
 // 100% Online, All-Subject Gemini AI backend for CapyStudy
-// Default zero-setup engine: Netlify AI Gateway (gemini-flash-latest via @google/genai)
-// Also supports direct "AQ." (Vertex AI Express) and "AIza" (Google AI Studio) backup keys.
+// Supports standard Google AI Studio keys ("AQ." and "AIza") via generativelanguage.googleapis.com
+// using the x-goog-api-key header, plus Netlify AI Gateway when GOOGLE_GEMINI_BASE_URL is configured.
 
 import { GoogleGenAI } from '@google/genai';
 
 const GEMINI_DIRECT_MODEL = 'gemini-2.5-flash';
+const GEMINI_DIRECT_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
 const GEMINI_GATEWAY_MODELS = ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
 const LMS_CLUTTER_EXACT = new Set([
@@ -58,20 +59,18 @@ function getEnvVar(name) {
   return String(fromNetlify || process.env[name] || '').trim();
 }
 
-function getDirectGeminiEndpoint(apiKey) {
-  const cleanKey = String(apiKey || '').trim();
-  if (cleanKey.startsWith('AQ.')) {
-    return `https://aiplatform.googleapis.com/v1/publishers/google/models/${GEMINI_DIRECT_MODEL}:generateContent?key=${encodeURIComponent(cleanKey)}`;
-  }
-  return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_DIRECT_MODEL}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+function getDirectGeminiEndpoint(modelName = GEMINI_DIRECT_MODEL) {
+  return `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 }
 
-async function callDirectKey(apiKey, { systemInstruction, contents, generationConfig }) {
-  const cleanKey = String(apiKey || '').trim();
-  const url = getDirectGeminiEndpoint(cleanKey);
+async function sendDirectRequest(cleanKey, modelName, { systemInstruction, contents, generationConfig }) {
+  const url = getDirectGeminiEndpoint(modelName);
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': cleanKey
+    },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: systemInstruction }] },
       contents,
@@ -103,6 +102,47 @@ async function callDirectKey(apiKey, { systemInstruction, contents, generationCo
     throw error;
   }
   return textOut;
+}
+
+async function callDirectKey(apiKey, { systemInstruction, contents, generationConfig }) {
+  const cleanKey = String(apiKey || '').trim();
+  const baseGenConfig = { ...generationConfig };
+  const fastGenConfig = {
+    ...baseGenConfig,
+    thinkingConfig: { thinkingBudget: 0 }
+  };
+
+  const tryModel = async (modelName) => {
+    try {
+      return await sendDirectRequest(cleanKey, modelName, {
+        systemInstruction,
+        contents,
+        generationConfig: fastGenConfig
+      });
+    } catch (err) {
+      const msg = String(err?.details || err?.message || '').toLowerCase();
+      // If a model rejects thinkingConfig, retry that same model once without thinkingConfig
+      if (err?.status === 400 && msg.includes('thinking')) {
+        return await sendDirectRequest(cleanKey, modelName, {
+          systemInstruction,
+          contents,
+          generationConfig: baseGenConfig
+        });
+      }
+      throw err;
+    }
+  };
+
+  try {
+    return await tryModel(GEMINI_DIRECT_MODEL);
+  } catch (err) {
+    const msg = String(err?.details || err?.message || '').toLowerCase();
+    const isModelUnsupported = err?.status === 404 || /not found|unsupported|not supported/.test(msg);
+    if (isModelUnsupported) {
+      return await tryModel(GEMINI_DIRECT_FALLBACK_MODEL);
+    }
+    throw err;
+  }
 }
 
 async function callNetlifyGateway({ systemInstruction, contents, generationConfig }) {
