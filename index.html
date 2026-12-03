@@ -84,6 +84,7 @@
       font-size: 18px;
       scroll-behavior: smooth;
       -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
     }
 
     html.big-text {
@@ -145,13 +146,13 @@
     }
 
     .topbar-inner {
-      max-width: 980px;
+      max-width: 740px;
       margin: 0 auto;
-      padding: 0.65rem 1rem;
+      padding: 0.58rem 0.9rem;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 0.6rem;
+      gap: 0.5rem;
       flex-wrap: wrap;
     }
 
@@ -234,11 +235,11 @@
       box-shadow: 0 0 0 3px rgba(34, 197, 139, 0.25);
     }
 
-    /* Main Container */
+    /* Main Container — sleek & compact centered layout on desktop Chrome */
     .container {
-      max-width: 980px;
+      max-width: 740px;
       margin: 0 auto;
-      padding: 1.1rem 1rem 4.5rem;
+      padding: 0.95rem 0.9rem 4rem;
     }
 
     /* Hero Card */
@@ -246,11 +247,11 @@
       background: var(--card);
       border: 1.5px solid var(--border);
       border-radius: var(--radius-lg);
-      padding: 1.3rem 1.35rem;
+      padding: 1.15rem 1.2rem;
       box-shadow: var(--shadow-md);
       position: relative;
       overflow: hidden;
-      margin-bottom: 1.1rem;
+      margin-bottom: 0.95rem;
     }
 
     .hero-card::before {
@@ -945,11 +946,44 @@
     }
 
     .important-word-term {
+      display: inline-block;
+      background: linear-gradient(135deg, #E0F2FE, #FEF3C7);
+      border: 1px solid #93C5FD;
+      color: #0C2A4D;
       font-weight: 800;
-      color: var(--accent-dark);
+      padding: 0.05rem 0.48rem;
+      border-radius: 7px;
+      margin-right: 0.25rem;
     }
 
-    html.dark .important-word-term { color: #8FD0FF; }
+    html.dark .important-word-term {
+      background: linear-gradient(135deg, rgba(59, 158, 255, 0.28), rgba(251, 191, 36, 0.2));
+      border-color: rgba(125, 211, 252, 0.45);
+      color: #E0F2FE;
+    }
+
+    .iw-arrow {
+      color: var(--accent-dark);
+      font-weight: 800;
+      margin: 0 0.24rem 0 0.05rem;
+    }
+
+    html.dark .iw-arrow { color: #7DD3FC; }
+
+    .hl-term {
+      background: linear-gradient(180deg, rgba(254, 240, 138, 0.52) 0%, rgba(186, 230, 253, 0.72) 100%);
+      color: #0C2A4D;
+      font-weight: 800;
+      padding: 0.03rem 0.34rem;
+      border-radius: 6px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    html.dark .hl-term {
+      background: linear-gradient(180deg, rgba(250, 204, 21, 0.24) 0%, rgba(56, 189, 248, 0.32) 100%);
+      color: #F0F9FF;
+    }
 
     .micro-line.exam-line {
       background: linear-gradient(135deg, var(--exam-bg), var(--accent-softer));
@@ -1769,16 +1803,34 @@
 
     .coverage-gen-btn:disabled { opacity: 0.65; cursor: wait; }
 
-    @media (max-width: 680px) {
+    @media (max-width: 640px) {
+      body { font-size: 14.5px; }
+      .container { padding: 0.75rem 11px 3.8rem; }
+      .topbar-inner { padding: 0.48rem 11px; gap: 0.4rem; }
+      .brand { font-size: 1.04rem; }
+      .brand-icon { width: 32px; height: 32px; }
+      .tool-btn, .treat-pill { padding: 0.32rem 0.56rem; font-size: 0.77rem; min-height: 38px; }
       .form-grid-2, .match-columns { grid-template-columns: 1fr; }
-      .hero-card { padding: 1.1rem 1rem; }
-      .mascot-wrap { width: 90px; height: 90px; }
-      .hero-title { font-size: 1.42rem; }
-      .lesson-card { padding: 1.05rem 0.95rem; }
-      .concept-card { padding: 1rem 0.95rem; }
-      .topbar-inner { padding: 0.55rem 0.75rem; }
-      .tool-btn, .treat-pill { padding: 0.34rem 0.58rem; font-size: 0.78rem; }
-      .modal { padding: 1.1rem 1rem 1.2rem; }
+      .hero-card { padding: 0.95rem 0.9rem; margin-bottom: 0.85rem; }
+      .mascot-wrap { width: 82px; height: 82px; }
+      .hero-title { font-size: 1.32rem; }
+      .quote-banner { flex-direction: column; align-items: stretch; }
+      .quote-banner .btn { width: 100%; min-height: 44px; }
+      .nav-bar { flex-direction: column; align-items: stretch; gap: 0.55rem; }
+      .nav-bar .btn-primary { width: 100%; min-height: 44px; }
+      .lesson-card { padding: 0.95rem 0.85rem; }
+      .concept-card { padding: 0.9rem 0.82rem; }
+      .lesson-footer { flex-direction: column; align-items: stretch; gap: 0.55rem; }
+      .lesson-footer-right { display: flex; flex-direction: column; gap: 0.45rem; width: 100%; }
+      .lesson-footer .peek-toggle,
+      .lesson-footer-right .btn,
+      .focus-nav .btn,
+      .paste-toolbar .btn { width: 100%; min-height: 44px; justify-content: center; }
+      .focus-nav { flex-direction: column; gap: 0.5rem; }
+      .paste-toolbar { flex-direction: column; }
+      .modal { padding: 0.95rem 0.88rem 1.05rem; width: calc(100vw - 20px); max-height: 92vh; }
+      .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+      .comp-table { min-width: 520px; font-size: 0.85rem; }
     }
   </style>
 </head>
@@ -2538,32 +2590,84 @@
         return ui;
       }
 
-      /* ==================== LIGHTWEIGHT PASTE BOX CLEANER ==================== */
-      // Only cleans LMS navigation chrome & hyphenated PDF wraps in the textarea before sending to Gemini AI
+      /* ==================== AUTOMATIC "COPY ALL" CLUTTER FILTER & OUTPUT SANITIZER ==================== */
       const LMS_CLUTTER_LINES = new Set([
-        'skip to main content','skip to navigation','skip to content','dashboard','site home','my courses',
-        'courses','calendar','notifications','messages','grades','participants','badges','log in','log out',
-        'back to course','previous activity','next activity','mark as done','completed','download pdf','print'
+        'skip to main content', 'skip to navigation', 'skip to content', 'skip navigation', 'main content',
+        'toggle navigation', 'open navigation', 'close navigation', 'dashboard', 'site home', 'my courses',
+        'courses', 'modules', 'assignments', 'announcements', 'syllabus', 'discussions', 'quizzes',
+        'people', 'files', 'pages', 'outcomes', 'rubrics', 'attendance', 'zoom', 'library', 'inbox',
+        'account', 'calendar', 'private files', 'content bank', 'notifications', 'messages', 'grades',
+        'participants', 'competencies', 'badges', 'profile', 'preferences', 'log in', 'login', 'log out',
+        'logout', 'sign in', 'sign out', 'back to course', 'back to top', 'previous activity', 'next activity',
+        'previous', 'next', 'mark as done', 'done', 'completed', 'in progress', 'not started', 'download',
+        'download pdf', 'print', 'print page', 'share', 'help', 'search', 'menu', 'home', 'settings',
+        'table of contents', 'collapse all', 'expand all', 'jump to...', 'jump to', 'turn editing on',
+        'course index', 'open course index', 'close course index', 'accessibility', 'contact support',
+        'privacy policy', 'terms of service', 'submit', 'check answers', 'reset', 'close', 'open', 'cancel',
+        'save', 'edit', 'view all', 'load more', 'show more', 'show less'
       ]);
 
-      function cleanPasteBox(rawText) {
+      function stripCopyAllClutter(rawText) {
         if (!rawText) return '';
-        let text = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+        let text = String(rawText).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         text = text.replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2');
         const out = [];
         for (const rawLine of text.split('\n')) {
           const line = rawLine.replace(/[ \t]+/g, ' ').trim();
           if (!line) { out.push(''); continue; }
-          const lower = line.toLowerCase();
+          const lower = line.toLowerCase().replace(/[•|·›»]+/g, ' ').replace(/\s+/g, ' ').trim();
           if (LMS_CLUTTER_LINES.has(lower)) continue;
           if (/^(skip|jump)\s+to\s+/i.test(lower)) continue;
+          if (/^https?:\/\/\S+$/i.test(line) || /^www\.\S+$/i.test(line)) continue;
           if (/^(sy|ay)\s*\d{4}[-/–]\d{1,4}(@[a-z0-9_-]+)?$/i.test(line)) continue;
-          if (/^(home|dashboard|my courses)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(line)) continue;
+          if (/^[A-Z0-9]{2,12}[-_][A-Z0-9]{1,8}@[A-Z0-9_-]{2,}$/i.test(line)) continue;
+          if (/^(home|dashboard|my courses|courses|site home|modules)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(line)) continue;
+          if ((line.match(/\s[/>›»|]\s/g) || []).length >= 2 && line.length < 110) continue;
           if (/^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(lower)) continue;
           if (/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(line) || /^\d{1,4}$/.test(line)) continue;
+          if (/^\d{1,4}\s*\/\s*\d{1,4}$/.test(line)) continue;
+          if (/^(©|copyright)\s*\d{4}/i.test(lower) || /^all rights reserved\.?$/i.test(lower)) continue;
+          if (/^you are logged in as\b/i.test(lower)) continue;
+          if (/^powered by (moodle|canvas|blackboard|brightspace|google classroom)/i.test(lower)) continue;
           out.push(line);
         }
         return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+      }
+
+      function cleanPasteBox(rawText) {
+        return stripCopyAllClutter(rawText);
+      }
+
+      function cleanGeneratedText(str) {
+        if (typeof str !== 'string') return '';
+        let out = str;
+        // Strip 3+ consecutive emojis/pictographs and anything trailing an emoji spam run
+        out = out.replace(/(?:[\p{Extended_Pictographic}\uFE0F\u200D]\s*){3,}[\s\S]*$/u, '');
+        // Strip leaked pep-talk / nickname phrases
+        const pepPatterns = [
+          /\b(?:hey\s+)?babyyy+\b[!,.~]*/gi,
+          /\b(?:you['’]?ve\s+got\s+this|you\s+got\s+this)\b[^.!?]*[.!?]?/gi,
+          /\blet['’]?s\s+make\s+sure\s+we\s+ace\b[^.!?]*[.!?]?/gi,
+          /\blet['’]?s\s+keep\s+going\s+strong\b[^.!?]*[.!?]?/gi,
+          /\byou['’]?re\s+doing\s+amazing\b[^.!?]*[.!?]?/gi,
+          /\blet['’]?s\s+review\s+the\s+remaining\s+concepts\b[^.!?]*[.!?]?/gi,
+          /\bkeep\s+up\s+the\s+great\s+work\b[^.!?]*[.!?]?/gi,
+          /\byou['’]?re\s+going\s+to\s+ace\s+this\b[^.!?]*[.!?]?/gi
+        ];
+        for (const rx of pepPatterns) {
+          out = out.replace(rx, '');
+        }
+        // Collapse repeated phrase loops (3+ words repeated 3+ times in a row)
+        out = out.replace(/\b((?:\S+\s+){2,}\S+)(?:\s*[.,;!?-]?\s*\1){2,}/gi, '$1');
+        return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+      }
+
+      function renderHighlightedText(str) {
+        const cleaned = cleanGeneratedText(String(str ?? ''));
+        const safe = escapeHTML(cleaned);
+        return safe
+          .replace(/\*\*([^*]+?)\*\*/g, '<mark class="hl-term">$1</mark>')
+          .replace(/\*\*/g, '');
       }
 
       /* ==================== MODULE & CARD NORMALIZER (ALL RESPONSE SHAPES + V1/V2/V3 COMPATIBILITY) ==================== */
@@ -2727,15 +2831,18 @@
         quizList = quizList
           .filter(q => q && q.question && Array.isArray(q.options) && q.options.length >= 2)
           .map(q => ({
-            question: String(q.question),
-            options: q.options.slice(0, 4).map(String),
+            question: cleanGeneratedText(String(q.question)).replace(/\*\*/g, ''),
+            options: q.options.slice(0, 4).map(o => cleanGeneratedText(String(o)).replace(/\*\*/g, '')),
             correctIndex: Math.min(q.options.length - 1, Math.max(0, Number(q.correctIndex) || 0)),
-            explanation: String(q.explanation || ''),
+            explanation: cleanGeneratedText(String(q.explanation || '')),
             fromKnowledgeCheck: Boolean(q.fromKnowledgeCheck)
           }));
 
         const flashcards = Array.isArray(raw.flashcards)
-          ? raw.flashcards.filter(fc => fc && fc.front && fc.back).map(fc => ({ front: String(fc.front), back: String(fc.back) }))
+          ? raw.flashcards.filter(fc => fc && fc.front && fc.back).map(fc => ({
+              front: cleanGeneratedText(String(fc.front)).replace(/\*\*/g, ''),
+              back: cleanGeneratedText(String(fc.back)).replace(/\*\*/g, '')
+            }))
           : [];
 
         const rawDone = Array.isArray(raw.completedCards)
@@ -3178,7 +3285,7 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
           speechText = `${card.cardTitle.replace(/^👤\s*/, '')}. ${card.simpleMeaning} ${card.simpleExample} Exam cue: If asked, ${card.examQuestion} Answer: ${card.examAnswer}`;
         }
 
-        const utter = new SpeechSynthesisUtterance(speechText);
+        const utter = new SpeechSynthesisUtterance(cleanGeneratedText(speechText).replace(/\*\*/g, ''));
         utter.rate = 0.96;
         utter.pitch = 1.03;
         state.speakingKey = key;
@@ -3418,10 +3525,10 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
                   <tbody>
                     ${card.rows.map(r => `
                       <tr>
-                        <td class="comp-item-cell">${escapeHTML(r.item)}</td>
-                        <td>${escapeHTML(r.simpleMeaning)}</td>
-                        <td>${escapeHTML(r.everydayExample)}</td>
-                        <td><span class="kw-chip">🎯 ${escapeHTML(r.examKeyword)}</span></td>
+                        <td class="comp-item-cell">${renderHighlightedText(r.item)}</td>
+                        <td>${renderHighlightedText(r.simpleMeaning)}</td>
+                        <td>${renderHighlightedText(r.everydayExample)}</td>
+                        <td><span class="kw-chip">🎯 ${escapeHTML(cleanGeneratedText(r.examKeyword).replace(/\*\*/g, ''))}</span></td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -3455,14 +3562,14 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
             <div class="micro-line words-line">
               <span class="micro-label">🔑 Important Words:</span>
               <ul class="important-words-list">
-                ${wordsList.map(w => `<li><span class="important-word-term">${escapeHTML(w.word)}</span> — ${escapeHTML(w.meaning)}</li>`).join('')}
+                ${wordsList.map(w => `<li><span class="important-word-term">${escapeHTML(cleanGeneratedText(w.word).replace(/\*\*/g, ''))}</span><span class="iw-arrow">→</span><span>${renderHighlightedText(w.meaning)}</span></li>`).join('')}
               </ul>
             </div>
           `;
         } else if (card.whoAndWhat || kws.length) {
           const fallbackItems = [];
-          if (card.whoAndWhat) fallbackItems.push(escapeHTML(card.whoAndWhat));
-          else if (kws.length) fallbackItems.push(kws.map(k => `<span class="important-word-term">${escapeHTML(k)}</span>`).join(' · '));
+          if (card.whoAndWhat) fallbackItems.push(renderHighlightedText(card.whoAndWhat));
+          else if (kws.length) fallbackItems.push(kws.map(k => `<span class="important-word-term">${escapeHTML(cleanGeneratedText(k).replace(/\*\*/g, ''))}</span>`).join(' '));
           importantWordsHtml = `
             <div class="micro-line words-line">
               <span class="micro-label">🔑 Important Words:</span>
@@ -3480,7 +3587,7 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
 
             <div class="micro-line">
               <span class="micro-label">💬 Simple Meaning:</span>
-              <span>${escapeHTML(meaningText)}</span>
+              <span>${renderHighlightedText(meaningText)}</span>
             </div>
 
             ${importantWordsHtml}
@@ -3488,23 +3595,23 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
             ${exampleText ? `
               <div class="micro-line example-line">
                 <span class="micro-label">🌟 Everyday Example:</span>
-                <span>${escapeHTML(exampleText)}</span>
+                <span>${renderHighlightedText(exampleText)}</span>
               </div>
             ` : ''}
 
             <div class="micro-line exam-line">
               <span class="micro-label">🎯 Exam Cue:</span>
-              <span>If asked: “${escapeHTML(card.examQuestion)}” <span class="cue-ans">→ Answer:</span> ${escapeHTML(card.examAnswer)}</span>
+              <span>If asked: “${renderHighlightedText(card.examQuestion)}” <span class="cue-ans">→ Answer:</span> ${renderHighlightedText(card.examAnswer)}</span>
               ${kwHtml}
             </div>
 
             <div class="recall-box">
               <div class="recall-row">
-                <span class="recall-q">💡 Quick Recall: ${escapeHTML(card.examQuestion)}</span>
+                <span class="recall-q">💡 Quick Recall: ${renderHighlightedText(card.examQuestion)}</span>
                 <button type="button" class="recall-reveal-btn" data-action="recall" data-target="${escapeHTML(recallId)}">👀 Reveal Answer</button>
               </div>
               <div class="recall-answer" id="${escapeHTML(recallId)}">
-                <strong>Answer:</strong> ${escapeHTML(card.examAnswer)}
+                <strong>Answer:</strong> ${renderHighlightedText(card.examAnswer)}
               </div>
             </div>
           </div>
@@ -3972,7 +4079,7 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
           ? `
             <div class="quiz-feedback ${isCorrect ? 'good' : ''}">
               <div class="quiz-feedback-title">${isCorrect ? QUIZ_PRAISE[state.quizIndex % QUIZ_PRAISE.length] : QUIZ_GENTLE[state.quizIndex % QUIZ_GENTLE.length]}</div>
-              <div style="font-size:0.9rem; color:var(--text);">${escapeHTML(q.explanation)}</div>
+              <div style="font-size:0.9rem; color:var(--text);">${renderHighlightedText(q.explanation)}</div>
               <div style="margin-top:0.85rem; display:flex; justify-content:flex-end;">
                 <button type="button" class="btn btn-primary btn-sm" id="quizNextBtn">${state.quizIndex + 1 < total ? 'Next Question →' : 'See My Cozy Wrap-Up ✨'}</button>
               </div>

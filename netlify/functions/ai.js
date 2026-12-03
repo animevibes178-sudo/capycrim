@@ -7,24 +7,27 @@ import { GoogleGenAI } from '@google/genai';
 
 const GEMINI_DIRECT_MODELS = [
   'gemini-3.5-flash-lite',
-  'gemini-flash-latest',
-  'gemini-2.5-flash'
+  'gemini-3.5-flash',
+  'gemini-flash-latest'
 ];
 const GEMINI_GATEWAY_MODELS = ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
-const DIRECT_FETCH_TIMEOUT_MS = 16000;
-const RETRY_DELAY_MS = 400;
+const DIRECT_FETCH_TIMEOUT_MS = 15000;
+const RETRY_DELAY_MS = 350;
 
 const LMS_CLUTTER_EXACT = new Set([
   'skip to main content', 'skip to navigation', 'skip to content', 'skip navigation', 'main content',
   'toggle navigation', 'open navigation', 'close navigation', 'dashboard', 'site home', 'my courses',
-  'courses', 'calendar', 'private files', 'content bank', 'notifications', 'messages', 'grades',
+  'courses', 'modules', 'assignments', 'announcements', 'syllabus', 'discussions', 'quizzes',
+  'people', 'files', 'pages', 'outcomes', 'rubrics', 'attendance', 'zoom', 'library', 'inbox',
+  'account', 'calendar', 'private files', 'content bank', 'notifications', 'messages', 'grades',
   'participants', 'competencies', 'badges', 'profile', 'preferences', 'log in', 'login', 'log out',
   'logout', 'sign in', 'sign out', 'back to course', 'back to top', 'previous activity', 'next activity',
   'previous', 'next', 'mark as done', 'done', 'completed', 'in progress', 'not started', 'download',
   'download pdf', 'print', 'print page', 'share', 'help', 'search', 'menu', 'home', 'settings',
   'table of contents', 'collapse all', 'expand all', 'jump to...', 'jump to', 'turn editing on',
   'course index', 'open course index', 'close course index', 'accessibility', 'contact support',
-  'privacy policy', 'terms of service', 'submit', 'check answers', 'reset'
+  'privacy policy', 'terms of service', 'submit', 'check answers', 'reset', 'close', 'open', 'cancel',
+  'save', 'edit', 'view all', 'load more', 'show more', 'show less'
 ]);
 
 function stripLmsClutter(rawText) {
@@ -39,9 +42,10 @@ function stripLmsClutter(rawText) {
     const lower = line.toLowerCase().replace(/[•|·›»]+/g, ' ').replace(/\s+/g, ' ').trim();
     if (LMS_CLUTTER_EXACT.has(lower)) continue;
     if (/^(skip|jump)\s+to\s+/i.test(lower)) continue;
+    if (/^https?:\/\/\S+$/i.test(line) || /^www\.\S+$/i.test(line)) continue;
     if (/^(sy|ay)\s*\d{4}[-/–]\d{1,4}(@[a-z0-9_-]+)?$/i.test(line)) continue;
     if (/^[A-Z0-9]{2,12}[-_][A-Z0-9]{1,8}@[A-Z0-9_-]{2,}$/i.test(line)) continue;
-    if (/^(home|dashboard|my courses|courses|site home)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(line)) continue;
+    if (/^(home|dashboard|my courses|courses|site home|modules)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(line)) continue;
     if ((line.match(/\s[/>›»|]\s/g) || []).length >= 2 && line.length < 110) continue;
     if (/^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(lower)) continue;
     if (/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(line)) continue;
@@ -55,6 +59,47 @@ function stripLmsClutter(rawText) {
   }
 
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function cleanGeneratedText(str) {
+  if (typeof str !== 'string') return '';
+  let out = str;
+
+  // 1. Cut off any 3+ consecutive emoji/pictograph spam run and anything trailing it
+  out = out.replace(/(?:[\p{Extended_Pictographic}\uFE0F\u200D]\s*){3,}[\s\S]*$/u, '');
+
+  // 2. Strip leaked pep-talk / cheerleading sentences and nicknames
+  const pepPatterns = [
+    /\b(?:hey\s+)?babyyy+\b[!,.~]*/gi,
+    /\b(?:you['’]?ve\s+got\s+this|you\s+got\s+this)\b[^.!?]*[.!?]?/gi,
+    /\blet['’]?s\s+make\s+sure\s+we\s+ace\b[^.!?]*[.!?]?/gi,
+    /\blet['’]?s\s+keep\s+going\s+strong\b[^.!?]*[.!?]?/gi,
+    /\byou['’]?re\s+doing\s+amazing\b[^.!?]*[.!?]?/gi,
+    /\blet['’]?s\s+review\s+the\s+remaining\s+concepts\b[^.!?]*[.!?]?/gi,
+    /\bkeep\s+up\s+the\s+great\s+work\b[^.!?]*[.!?]?/gi,
+    /\byou['’]?re\s+going\s+to\s+ace\s+this\b[^.!?]*[.!?]?/gi
+  ];
+  for (const rx of pepPatterns) {
+    out = out.replace(rx, '');
+  }
+
+  // 3. Collapse repeated phrase loops (3+ words repeated 3+ times in a row)
+  out = out.replace(/\b((?:\S+\s+){2,}\S+)(?:\s*[.,;!?-]?\s*\1){2,}/gi, '$1');
+
+  return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+}
+
+function sanitizeResultStrings(value) {
+  if (typeof value === 'string') return cleanGeneratedText(value);
+  if (Array.isArray(value)) return value.map(sanitizeResultStrings);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      out[k] = sanitizeResultStrings(v);
+    }
+    return out;
+  }
+  return value;
 }
 
 function getEnvVar(name) {
@@ -448,69 +493,65 @@ async function handleSimplify(body, backupKey) {
     : [];
   const simplifiedRetry = Boolean(body.simplifiedRetry);
 
-  const systemInstruction = `You are Capy, a warm, encouraging top-student study buddy helping Zukieee ("Babyyy") study ANY academic subject over coffee (IT, Science, Nursing, History, English, Business, Law, Psychology, Math, Criminology, Education, Philosophy, Arts, etc.).
+  const systemInstruction = `You are a clear, friendly, top-student study guide writer for ANY academic subject.
 NEVER dump raw pasted textbook paragraphs or stiff academic wording onto cards!
 
-STRICT ZERO-OMISSION RULE:
-- You are NOT summarizing—you are translating 100% of every line in this chunk into easy study cards and tables.
-- Every single heading, subheading, scholar/author, year, Latin/Greek etymology/root word, definition, law/article/section, formula, stage, and EVERY SINGLE ITEM inside numbered or bulleted lists (e.g., 3 views, 3 basic lines, 4 natures, 2 forms of victim, 3 divisions, 6 perspectives, 6 sub-areas, types, classifications, steps) MUST appear in your output.
-- NEVER skip a small list (even a 2-item list!) and NEVER merge distinct items into a vague summary.
-- Put ANY list of 2+ items into a Comparison Table (kind="table") so EVERY SINGLE ITEM has its own row with Simple Meaning, Everyday Example ("For example: ..."), and Exam Keyword!
-- NEVER return an empty cards[] array! Every chunk MUST produce at least 1 rich study card or table.
+CRITICAL RULES:
+1. AUTO-IGNORE "COPY ALL" CLUTTER: First identify the main academic lesson/topic in the pasted text. Completely ignore and exclude any unrelated webpage menus, dashboard labels, LMS navigation words (Home, Dashboard, Modules, Assignments, Announcements, Syllabus, Grades, Next, Previous, Submit, Log out, Page numbers, Copyright footers), or stray off-topic text from Ctrl+A / "Select All" pastes.
+2. SOURCE-ONLY ACCURACY: Use ONLY facts, authors, dates, definitions, laws, formulas, and concepts explicitly written in the user's module text. NEVER invent or pull in outside historical claims, dates, or definitions not in the text.
+3. FRIENDLY + CONCISE + HIGHLIGHT-READY: Explain each concept in a warm, friendly, student-clear tone (2–3 crisp sentences max per card so generation stays fast and scannable). Wrap the most important terms, names, dates, and core meanings in **double asterisks** (e.g. **Criminology**, **Walsh (2012)**, **applied science**) so the UI highlights them visually.
+4. ZERO PEP-TALK OR EMOJI LOOPS IN CARDS: NEVER include nicknames ("Babyyy"), cheerleading sentences ("You've got this", "Let's ace this"), or emoji chains inside card definitions, important words, tables, flashcards, or quiz explanations. Keep study content crisp and focused.
+5. FULL LESSON COVERAGE: Cover every real lesson heading, etymology/root word, scholar/author + year, definition, and every item inside 2+ item lists (putting any list of 2+ items into a Comparison Table kind="table" with every row included). NEVER return an empty cards[] array.
 
-Strict Formatting Rules:
-1. subjectName: Auto-detect the real academic subject accurately from the content unless the user specified one.
-2. lessonTitle: Create a crisp, natural title for this study guide unless the user specified one.
-3. overallSummary: 1–2 warm, friendly everyday sentences summarizing the big picture of this section.
-4. cheatSheet (⚡ 1-Minute Exam Cheat Sheet — crisp 1-line bullets):
-   - scholars[]: EVERY theorist, scholar, author, scientist, or historical figure + year mentioned, paired with a crisp 1-line exam answer of what they defined, coined, or proposed.
-   - lawsFormulas[]: EVERY law/article/section/amendment, Latin/Greek root word/etymology, scientific/math formula, rule, or equation mentioned, paired with its crisp 1-line meaning.
-   - enumerations[]: EVERY grouped list (2+ items), classification, school of thought, stage, nature, form, division, or step sequence.
-   - keyTerms[]: EVERY key term, etymology, or concept with a crisp 1-line plain-English answer.
-5. cards[] — ordered top-to-bottom covering 100% of EVERY line in this chunk:
-   - Use kind="concept" for individual definitions, Latin/Greek root words, theorists/authors, laws/sections, rules, or formulas:
-     * cardTitle: clear natural title (e.g. "Latin Root: Crimen & Logia", "Photosynthesis", "Article III, Section 1", "👤 Sutherland & Cressey (1934)")
+Formatting Rules:
+1. subjectName: Auto-detect the academic subject accurately unless specified.
+2. lessonTitle: Crisp, natural title unless specified.
+3. overallSummary: 1–2 clear, friendly sentences summarizing the lesson.
+4. cheatSheet:
+   - scholars[]: EVERY theorist/author + year explicitly mentioned in the text with a crisp 1-line meaning.
+   - lawsFormulas[]: EVERY law/article/root word/formula explicitly mentioned in the text with a crisp 1-line meaning.
+   - enumerations[]: EVERY grouped list (2+ items) from the text.
+   - keyTerms[]: Key terms from the text with crisp 1-line plain-English meanings.
+5. cards[] — ordered top-to-bottom covering all real lesson content:
+   - kind="concept":
+     * cardTitle: clear natural title (e.g. "Latin Root: Crimen & Logia", "Sutherland & Cressey (1934)")
      * cardType: "Definition", "Etymology", "Who & What", "Law / Rule", "Formula", or "Concept"
-     * simpleMeaning: 1–2 short, crystal-clear everyday sentences (warm coffee-chat English, zero heavy academic jargon!)
-     * importantWords: 2–4 key terms/words from this concept defined in super simple everyday words [{ word, meaning }]
-     * simpleExample: ONE concrete, relatable real-life scenario specific to that exact concept starting with "For example: ..." (never generic placeholders!)
-     * examQuestion: crisp likely exam question ("If asked...")
-     * examAnswer: direct 1-line exam answer
-     * examKeywords: 2–5 exact highlighted trigger words/names/years/roots/articles/formulas
-     * whoAndWhat: "Name (Year) → 1-line exam answer" if tied to a person, else ""
-   - Use kind="table" whenever ANY list of 2 or more related items, forms, natures, views, classifications, schools, perspectives, divisions, sub-areas, stages, types, or steps appears:
-     * cardTitle: clean group title (keeping the exact count/heading, e.g. "3 Views of Crime", "4 Natures of Criminology", "2 Forms of Victim", "6 Perspectives", "6 Sub-Areas of Criminology")
+     * simpleMeaning: 2–3 crisp, friendly sentences in plain English using **double asterisks** around key terms, names, and core meanings.
+     * importantWords: 2–4 key terms from this concept defined simply [{ word, meaning }] (wrap core meaning phrases in **double asterisks**).
+     * simpleExample: ONE short concrete real-life example starting with "For example: ..." with key concept highlighted in **double asterisks**.
+     * examQuestion: crisp likely exam question
+     * examAnswer: direct 1-line exam answer using ONLY source facts
+     * examKeywords: 2–4 trigger words/names/years from the text
+     * whoAndWhat: "Name (Year) → 1-line source fact" if tied to a person, else ""
+   - kind="table" for ANY list of 2+ related items:
+     * cardTitle: clean group title keeping exact count/heading (e.g. "4 Natures of Criminology", "3 Views of Crime")
      * cardType: "Comparison Table"
-     * memoryAcronym: whenever 3–6 items exist in the table, include a catchy memory acronym mapping each letter to its item (e.g. "🧠 Quick Memory Trick (A-S-D-N): A = Applied · S = Social · D = Dynamic · N = Nationalistic"), else ""
-     * rows[]: EVERY SINGLE ITEM in the list with { item, simpleMeaning (1 crisp everyday sentence), everydayExample ("For example: ..." concrete scenario), examKeyword (1–4 punchy exam trigger words) }
-6. flashcards[]: 4 to 10 plain-English study flashcards covering the key concepts, root words, laws/formulas, theorists, and table items from this chunk.
-7. quiz[]: 3 to 8 multiple-choice questions (4 distinct options, 0-based correctIndex, crisp 1-line explanation, fromKnowledgeCheck boolean):
-   - IMPORTANT KNOWLEDGE CHECK SOLVER: If the text contains ANY embedded quiz, practice, or "Knowledge Check" questions with options (Option A/B/C/D, A./B./C./D., a)/b)/c)/d)):
-     * Remove those raw option lists from cards[] (NEVER clutter study cards with raw A/B/C/D lists!).
-     * Solve EVERY embedded question accurately using the lesson content, and put it FIRST in quiz[] with fromKnowledgeCheck=true and a crisp 1-line explanation.
-     * Then add newly generated exam-style MCQs (fromKnowledgeCheck=false) covering the concepts in this chunk.`;
+     * memoryAcronym: short acronym for 3–6 items (e.g. "A-S-D-N: Applied · Social · Dynamic · Nationalistic"), else ""
+     * rows[]: EVERY item in the list with { item, simpleMeaning (1 crisp sentence with **highlights**), everydayExample ("For example: ..."), examKeyword (1–4 words) }
+6. flashcards[]: 4 to 8 crisp study flashcards using ONLY facts from the text.
+7. quiz[]: 3 to 6 multiple-choice questions (4 distinct options, 0-based correctIndex, crisp 1-line explanation with zero pep-talk/emojis, fromKnowledgeCheck boolean). Solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true and strip raw A/B/C/D options from cards[].`;
 
   const missingFocusNote = missingTopics.length
-    ? `\nMUST CREATE DEDICATED CARDS/TABLES FOR EACH OF THESE SPECIFIC SUBTOPICS (DO NOT SKIP A SINGLE ONE):\n${missingTopics.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n`
+    ? `\nCREATE DEDICATED CARDS/TABLES FOR EACH OF THESE REMAINING SUBTOPICS:\n${missingTopics.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n`
     : '';
 
   const chunkContextNote = totalChunks > 1
-    ? `This is focused micro-part ${chunkIndex} of ${totalChunks} of a larger module. Translate 100% of EVERY line, heading, root word, scholar, and list item in this part into cards[] without skipping anything!`
-    : `Translate 100% of EVERY line, heading, root word, scholar, and list item in these notes into cards[] without skipping anything!`;
+    ? `Part ${chunkIndex} of ${totalChunks} of the lesson. Cover every real lesson heading, scholar, root word, and list item in this part concisely using ONLY source facts.`
+    : `Cover every real lesson heading, scholar, root word, and list item concisely using ONLY source facts.`;
 
   const userPrompt = `Preferred Subject (auto-detect if blank): ${preferredSubject || '(auto-detect)'}
 Preferred Lesson Title (auto-generate if blank): ${preferredTitle || '(auto-generate)'}
 ${chunkContextNote}${missingFocusNote}
 
-CRITICAL ZERO-OMISSION REQUIREMENTS:
-- You are NOT summarizing—cover EVERY heading, subheading, etymology/root word, author + year, definition, and EVERY item in any 2+ item list!
-- Put EVERY list of 2+ items into a Comparison Table (kind="table") with ALL rows so NO item is skipped or merged.
-- Include 2–4 importantWords ({ word, meaning }) on every Concept Card.
-- NEVER return empty arrays for cards, flashcards, or quiz!
-- Extract & solve EVERY embedded Knowledge Check MCQ into quiz[] with fromKnowledgeCheck=true.
+RULES REMINDER:
+- Ignore any webpage/LMS clutter or off-topic UI text.
+- Use ONLY facts explicitly written in the notes below (never invent outside claims).
+- Keep each card concise (2–3 crisp sentences) and wrap key terms/names/core meanings in **double asterisks**.
+- ZERO nicknames, ZERO cheerleading pep-talks, ZERO emoji spam inside cards or explanations.
+- Put every 2+ item list into a Comparison Table (kind="table") with all rows.
 
-NOTES TO TRANSLATE (100% COVERAGE):
-${cleanedText.slice(0, 18000)}`;
+SOURCE NOTES:
+${cleanedText.slice(0, 16000)}`;
 
   const responseSchema = {
     type: 'OBJECT',
@@ -640,8 +681,8 @@ ${cleanedText.slice(0, 18000)}`;
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.2,
-        maxOutputTokens: 8192,
+        temperature: 0.25,
+        maxOutputTokens: 3200,
         responseSchema
       }
     });
@@ -651,23 +692,23 @@ ${cleanedText.slice(0, 18000)}`;
 
   // Automatic 1-time simplified retry if the model ever returns 0 cards (or when simplifiedRetry is requested)
   if (normalizedCards.length === 0) {
-    const retryPrompt = `Turn EVERY heading, definition, scholar, and list in the notes below into JSON study cards inside "cards".
+    const retryPrompt = `Turn EVERY real lesson heading, definition, scholar, and list in the source notes below into JSON study cards inside "cards". Ignore webpage menus/navigation clutter. Use ONLY facts from the notes. Wrap key terms in **double asterisks**. Zero nicknames or emoji chains.
 Return ONLY valid JSON with:
 {
   "subjectName": "${preferredSubject || 'General Studies'}",
   "lessonTitle": "${preferredTitle || 'Study Guide'}",
-  "overallSummary": "1-2 friendly sentences",
+  "overallSummary": "1-2 clear sentences",
   "cheatSheet": { "scholars": [], "lawsFormulas": [], "enumerations": [], "keyTerms": [] },
   "cards": [
     {
       "kind": "concept",
       "cardTitle": "Topic Title",
       "cardType": "Concept",
-      "simpleMeaning": "1-2 simple everyday sentences",
-      "importantWords": [{ "word": "Term", "meaning": "Simple meaning" }],
+      "simpleMeaning": "2 concise sentences with **key terms** highlighted",
+      "importantWords": [{ "word": "Term", "meaning": "Clear **core meaning**" }],
       "simpleExample": "For example: concrete real-life scenario",
       "examQuestion": "What is ...?",
-      "examAnswer": "Direct 1-line answer",
+      "examAnswer": "Direct 1-line source-only answer",
       "examKeywords": ["keyword1", "keyword2"],
       "whoAndWhat": ""
     },
@@ -676,23 +717,23 @@ Return ONLY valid JSON with:
       "cardTitle": "List Title",
       "cardType": "Comparison Table",
       "memoryAcronym": "",
-      "rows": [{ "item": "Item 1", "simpleMeaning": "Simple meaning", "everydayExample": "For example: ...", "examKeyword": "Keyword" }]
+      "rows": [{ "item": "Item 1", "simpleMeaning": "Simple **meaning**", "everydayExample": "For example: ...", "examKeyword": "Keyword" }]
     }
   ],
   "flashcards": [{ "front": "Question?", "back": "Answer" }],
-  "quiz": [{ "question": "Question?", "options": ["A", "B", "C", "D"], "correctIndex": 0, "explanation": "Why.", "fromKnowledgeCheck": false }]
+  "quiz": [{ "question": "Question?", "options": ["A", "B", "C", "D"], "correctIndex": 0, "explanation": "Source-only explanation.", "fromKnowledgeCheck": false }]
 }
 ${missingFocusNote}
-NOTES:
+SOURCE NOTES:
 ${cleanedText.slice(0, 14000)}`;
 
     const retryText = await callGeminiWithFallback(backupKey, {
-      systemInstruction: 'You are Capy, a warm study buddy. ALWAYS return non-empty JSON cards[] covering every topic and list in the notes.',
+      systemInstruction: 'You are a concise study guide writer. Use ONLY source facts, ignore webpage clutter, wrap key terms in **double asterisks**, and never include nicknames or emoji chains.',
       contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.2,
-        maxOutputTokens: 8192
+        temperature: 0.25,
+        maxOutputTokens: 3200
       }
     });
     const retryParsed = safeParseJson(retryText) || {};
@@ -711,24 +752,25 @@ ${cleanedText.slice(0, 14000)}`;
   }
 
   const cs = parsed?.cheatSheet && typeof parsed.cheatSheet === 'object' ? parsed.cheatSheet : {};
+  const sanitizedResult = sanitizeResultStrings({
+    subject: preferredSubject || parsed.subjectName || parsed.subject || 'General Studies',
+    title: preferredTitle || parsed.lessonTitle || parsed.title || 'Study Guide',
+    overallSummary: parsed.overallSummary || '',
+    cheatSheet: {
+      scholars: Array.isArray(cs.scholars) ? cs.scholars : [],
+      lawsFormulas: Array.isArray(cs.lawsFormulas) ? cs.lawsFormulas : [],
+      enumerations: Array.isArray(cs.enumerations) ? cs.enumerations : [],
+      keyTerms: Array.isArray(cs.keyTerms) ? cs.keyTerms : []
+    },
+    cards: normalizedCards,
+    flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : [],
+    quiz: Array.isArray(parsed.quiz) ? parsed.quiz : []
+  });
 
   return Response.json({
     ok: true,
     cleanedText,
-    result: {
-      subject: preferredSubject || parsed.subjectName || parsed.subject || 'General Studies',
-      title: preferredTitle || parsed.lessonTitle || parsed.title || 'Study Guide',
-      overallSummary: parsed.overallSummary || '',
-      cheatSheet: {
-        scholars: Array.isArray(cs.scholars) ? cs.scholars : [],
-        lawsFormulas: Array.isArray(cs.lawsFormulas) ? cs.lawsFormulas : [],
-        enumerations: Array.isArray(cs.enumerations) ? cs.enumerations : [],
-        keyTerms: Array.isArray(cs.keyTerms) ? cs.keyTerms : []
-      },
-      cards: normalizedCards,
-      flashcards: Array.isArray(parsed.flashcards) ? parsed.flashcards : [],
-      quiz: Array.isArray(parsed.quiz) ? parsed.quiz : []
-    }
+    result: sanitizedResult
   });
 }
 
