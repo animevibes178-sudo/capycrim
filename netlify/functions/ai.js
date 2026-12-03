@@ -722,7 +722,7 @@ ${String(mod.originalText || '').slice(0, 26000)}`;
   return Response.json({ ok: true, reply: reply.trim() });
 }
 
-export default async (req) => {
+async function webHandler(req) {
   const serverKey = getEnvVar('GEMINI_API_KEY');
   const gatewayActive = Boolean(serverKey && getEnvVar('GOOGLE_GEMINI_BASE_URL'));
 
@@ -770,4 +770,39 @@ export default async (req) => {
       details: err.details || undefined
     }, { status });
   }
-};
+}
+
+export async function handler(event = {}, _context = {}) {
+  const method = String(event.httpMethod || 'GET').toUpperCase();
+  const headers = new Headers();
+  for (const [k, v] of Object.entries(event.headers || {})) {
+    if (v !== undefined) headers.set(k, Array.isArray(v) ? v.join(', ') : String(v));
+  }
+
+  const qs = new URLSearchParams();
+  for (const [k, v] of Object.entries(event.queryStringParameters || {})) {
+    if (v !== undefined) qs.set(k, String(v));
+  }
+  const queryStr = qs.toString();
+  const url = `https://capycrim.local/.netlify/functions/ai${queryStr ? `?${queryStr}` : ''}`;
+
+  const init = { method, headers };
+  if (method !== 'GET' && method !== 'HEAD') {
+    init.body = event.body || '';
+    if (!headers.has('content-type')) headers.set('content-type', 'application/json');
+  }
+
+  const webRes = await webHandler(new Request(url, init));
+  const outHeaders = {};
+  webRes.headers.forEach((v, k) => {
+    outHeaders[k] = v;
+  });
+
+  return {
+    statusCode: webRes.status,
+    headers: outHeaders,
+    body: await webRes.text()
+  };
+}
+
+export default webHandler;
