@@ -7,10 +7,12 @@ import { GoogleGenAI } from '@google/genai';
 
 const GEMINI_DIRECT_MODELS = [
   'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-flash-latest'
+  'gemini-flash-latest',
+  'gemini-2.5-flash'
 ];
 const GEMINI_GATEWAY_MODELS = ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
+const DIRECT_FETCH_TIMEOUT_MS = 16000;
+const RETRY_DELAY_MS = 400;
 
 const LMS_CLUTTER_EXACT = new Set([
   'skip to main content', 'skip to navigation', 'skip to content', 'skip navigation', 'main content',
@@ -68,18 +70,38 @@ function getDirectGeminiEndpoint(modelName = GEMINI_DIRECT_MODELS[0]) {
 
 async function sendDirectRequest(cleanKey, modelName, { systemInstruction, contents, generationConfig }) {
   const url = getDirectGeminiEndpoint(modelName);
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': cleanKey
-    },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemInstruction }] },
-      contents,
-      generationConfig
-    })
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), DIRECT_FETCH_TIMEOUT_MS);
+
+  let res;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': cleanKey
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemInstruction }] },
+        contents,
+        generationConfig
+      }),
+      signal: controller.signal
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') {
+      const timeoutErr = new Error('Study Guide error (504): Request timed out while generating cards. Please try again!');
+      timeoutErr.status = 504;
+      timeoutErr.isTimeout = true;
+      timeoutErr.details = `Timed out after ${DIRECT_FETCH_TIMEOUT_MS}ms on ${modelName}`;
+      throw timeoutErr;
+    }
+    const netErr = new Error(`Study Guide error (502): ${err?.message || 'Network error while reaching service.'}`);
+    netErr.status = 502;
+    throw netErr;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!res.ok) {
     const errBody = await res.text().catch(() => '');
@@ -97,7 +119,8 @@ async function sendDirectRequest(cleanKey, modelName, { systemInstruction, conte
     throw error;
   }
 
-  const data = await res.json();
+  const rawBody = await res.text();
+  const data = safeParseJson(rawBody);
   const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!textOut) {
     const error = new Error('Study Guide returned an empty response. Please try again!');
@@ -109,42 +132,28 @@ async function sendDirectRequest(cleanKey, modelName, { systemInstruction, conte
 
 async function callDirectKey(apiKey, { systemInstruction, contents, generationConfig }) {
   const cleanKey = String(apiKey || '').trim();
-  const baseGenConfig = { ...generationConfig };
-  const fastGenConfig = {
-    ...baseGenConfig,
-    thinkingConfig: { thinkingBudget: 0 }
-  };
+  // Never attach thinkingConfig so gemini-3.5-flash-lite succeeds on the very first call without a wasted 400 retry
+  const cleanGenConfig = { ...generationConfig };
+  delete cleanGenConfig.thinkingConfig;
 
-  const tryModel = async (modelName) => {
+  let lastErr = null;
+  for (let i = 0; i < GEMINI_DIRECT_MODELS.length; i++) {
+    const modelName = GEMINI_DIRECT_MODELS[i];
     try {
       return await sendDirectRequest(cleanKey, modelName, {
         systemInstruction,
         contents,
-        generationConfig: fastGenConfig
+        generationConfig: cleanGenConfig
       });
     } catch (err) {
-      const msg = String(err?.details || err?.message || '').toLowerCase();
-      // If a model rejects thinkingConfig, retry that same model once without thinkingConfig
-      if (err?.status === 400 && msg.includes('thinking')) {
-        return await sendDirectRequest(cleanKey, modelName, {
-          systemInstruction,
-          contents,
-          generationConfig: baseGenConfig
-        });
-      }
-      throw err;
-    }
-  };
-
-  let lastErr = null;
-  for (const modelName of GEMINI_DIRECT_MODELS) {
-    try {
-      return await tryModel(modelName);
-    } catch (err) {
       lastErr = err;
-      // Do not keep trying fallback models if the key itself is invalid/unauthorized
+      // Stop early ONLY on invalid/unauthorized key errors
       if (err?.status === 401 || err?.status === 403) {
         throw err;
+      }
+      const hasNext = i < GEMINI_DIRECT_MODELS.length - 1;
+      if (hasNext && (err?.isTimeout || err?.status === 503 || err?.status === 429)) {
+        await new Promise(r => setTimeout(r, RETRY_DELAY_MS));
       }
     }
   }
@@ -224,6 +233,49 @@ async function callGeminiWithFallback(backupKey, requestSpec) {
   throw lastError || new Error('No Gemini API key available.');
 }
 
+function repairTruncatedJson(candidate) {
+  let s = String(candidate || '').trim();
+  if (!s) return null;
+
+  let inString = false;
+  let escaped = false;
+  const stack = [];
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+    } else {
+      if (ch === '"') inString = true;
+      else if (ch === '{') stack.push('}');
+      else if (ch === '[') stack.push(']');
+      else if ((ch === '}' || ch === ']') && stack.length && stack[stack.length - 1] === ch) {
+        stack.pop();
+      }
+    }
+  }
+
+  let fixed = s;
+  if (inString) {
+    if (fixed.endsWith('\\')) fixed = fixed.slice(0, -1);
+    fixed += '"';
+  }
+  // Remove dangling trailing commas or incomplete key-value stubs
+  fixed = fixed.replace(/,\s*"[^"]*"\s*:\s*$/, '');
+  fixed = fixed.replace(/,\s*$/, '');
+  fixed = fixed.replace(/:\s*$/, ': ""');
+
+  if (stack.length) {
+    fixed += stack.slice().reverse().join('');
+  }
+  try {
+    return JSON.parse(fixed);
+  } catch {
+    return null;
+  }
+}
+
 function safeParseJson(rawText) {
   let str = String(rawText || '').trim();
   if (!str) return null;
@@ -233,13 +285,17 @@ function safeParseJson(rawText) {
     return JSON.parse(str);
   } catch {
     const start = str.indexOf('{');
+    if (start === -1) return null;
     const end = str.lastIndexOf('}');
-    if (start !== -1 && end > start) {
+    if (end > start) {
       try {
         return JSON.parse(str.slice(start, end + 1));
-      } catch {
-        return null;
-      }
+      } catch { /* fall through to repair */ }
+    }
+    const repaired = repairTruncatedJson(str.slice(start));
+    if (repaired) return repaired;
+    if (end > start) {
+      return repairTruncatedJson(str.slice(start, end + 1));
     }
     return null;
   }
@@ -379,7 +435,7 @@ function normalizeAiCards(parsed) {
 async function handleSimplify(body, backupKey) {
   const rawText = String(body.rawText || '').trim();
   if (rawText.length < 15) {
-    return Response.json({ error: 'Please paste or upload a bit more lesson text first!' }, { status: 400 });
+    return Response.json({ ok: false, error: 'Please paste or upload a bit more lesson text first!' }, { status: 400 });
   }
 
   const cleanedText = stripLmsClutter(rawText);
@@ -583,9 +639,9 @@ ${cleanedText.slice(0, 18000)}`;
       systemInstruction,
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       generationConfig: {
-        temperature: 0.3,
-        maxOutputTokens: 8192,
         responseMimeType: 'application/json',
+        temperature: 0.2,
+        maxOutputTokens: 8192,
         responseSchema
       }
     });
@@ -634,9 +690,9 @@ ${cleanedText.slice(0, 14000)}`;
       systemInstruction: 'You are Capy, a warm study buddy. ALWAYS return non-empty JSON cards[] covering every topic and list in the notes.',
       contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
       generationConfig: {
-        temperature: 0.25,
-        maxOutputTokens: 8192,
-        responseMimeType: 'application/json'
+        responseMimeType: 'application/json',
+        temperature: 0.2,
+        maxOutputTokens: 8192
       }
     });
     const retryParsed = safeParseJson(retryText) || {};
@@ -649,7 +705,8 @@ ${cleanedText.slice(0, 14000)}`;
 
   if (normalizedCards.length === 0) {
     return Response.json({
-      error: 'Gemini AI returned 0 study cards for this section — please retry once more!'
+      ok: false,
+      error: 'Study Guide error: returned 0 study cards for this section — please retry once more!'
     }, { status: 502 });
   }
 
@@ -681,7 +738,7 @@ async function handleTutor(body, backupKey) {
   const history = Array.isArray(body.history) ? body.history : [];
 
   if (!question) {
-    return Response.json({ error: 'Please type a question for Capy Tutor!' }, { status: 400 });
+    return Response.json({ ok: false, error: 'Please type a question for Capy Tutor!' }, { status: 400 });
   }
 
   const cardsDigest = (Array.isArray(mod.cards) ? mod.cards : []).map((c, idx) => {
@@ -736,20 +793,21 @@ async function webHandler(req) {
   }
 
   if (req.method !== 'POST') {
-    return Response.json({ error: 'Method not allowed' }, { status: 405 });
+    return Response.json({ ok: false, error: 'Method not allowed' }, { status: 405 });
   }
 
   let body;
   try {
     body = await req.json();
   } catch {
-    return Response.json({ error: 'Invalid JSON request body' }, { status: 400 });
+    return Response.json({ ok: false, error: 'Invalid JSON request body' }, { status: 400 });
   }
 
   const backupKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
 
   if (!backupKey && !serverKey) {
     return Response.json({
+      ok: false,
       errorCode: 'NO_API_KEY',
       error: 'Almost ready! Open Study Preferences to add an optional backup access key.'
     }, { status: 400 });
@@ -762,10 +820,11 @@ async function webHandler(req) {
     if (body.action === 'tutor') {
       return await handleTutor(body, backupKey);
     }
-    return Response.json({ error: 'Unknown action. Use "simplify" or "tutor".' }, { status: 400 });
+    return Response.json({ ok: false, error: 'Unknown action. Use "simplify" or "tutor".' }, { status: 400 });
   } catch (err) {
     const status = err?.status && err.status >= 400 && err.status < 600 ? err.status : 500;
     return Response.json({
+      ok: false,
       error: err.message || 'Study Guide error: something went wrong. Please try again!',
       details: err.details || undefined
     }, { status });

@@ -31,6 +31,6 @@ export default async function vercelAiHandler(req, res) {
     return res.status(result?.statusCode || 200).send(result?.body ?? '');
   } catch (err) {
     console.error('Vercel api/ai error:', err);
-    return res.status(500).json({ error: err?.message || 'Study Guide error: internal server error.' });
+    return res.status(500).json({ ok: false, error: err?.message || 'Study Guide error: internal server error.' });
   }
 }

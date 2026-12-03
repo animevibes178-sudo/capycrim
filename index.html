@@ -2794,19 +2794,81 @@
         }
       }
 
-      // Direct Gemini HTTPS fallback ONLY when running locally on file:// with a browser backup key
+      function repairTruncatedJson(candidate) {
+        const s = String(candidate || '').trim();
+        if (!s) return null;
+
+        let inString = false;
+        let escaped = false;
+        const stack = [];
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (inString) {
+            if (escaped) escaped = false;
+            else if (ch === '\\') escaped = true;
+            else if (ch === '"') inString = false;
+          } else {
+            if (ch === '"') inString = true;
+            else if (ch === '{') stack.push('}');
+            else if (ch === '[') stack.push(']');
+            else if ((ch === '}' || ch === ']') && stack.length && stack[stack.length - 1] === ch) {
+              stack.pop();
+            }
+          }
+        }
+
+        let fixed = s;
+        if (inString) {
+          if (fixed.endsWith('\\')) fixed = fixed.slice(0, -1);
+          fixed += '"';
+        }
+        fixed = fixed.replace(/,\s*"[^"]*"\s*:\s*$/, '');
+        fixed = fixed.replace(/,\s*$/, '');
+        fixed = fixed.replace(/:\s*$/, ': ""');
+
+        if (stack.length) {
+          fixed += stack.slice().reverse().join('');
+        }
+        try {
+          return JSON.parse(fixed);
+        } catch {
+          return null;
+        }
+      }
+
+      function safeParseJsonWithRepair(rawText) {
+        let str = String(rawText || '').trim();
+        if (!str) return null;
+        str = str.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+        try {
+          return JSON.parse(str);
+        } catch {
+          const start = str.indexOf('{');
+          if (start === -1) return null;
+          const end = str.lastIndexOf('}');
+          if (end > start) {
+            try {
+              return JSON.parse(str.slice(start, end + 1));
+            } catch { /* fall through to truncated JSON repair */ }
+          }
+          const repaired = repairTruncatedJson(str.slice(start));
+          if (repaired) return repaired;
+          if (end > start) {
+            return repairTruncatedJson(str.slice(start, end + 1));
+          }
+          return null;
+        }
+      }
+
+      // Direct HTTPS fallback ONLY when running locally on file:// with a browser backup key
       async function callGeminiDirectBrowser(action, payloadObj, apiKey) {
         const cleanKey = String(apiKey || '').trim();
-        const endpointUrl = getDirectGeminiUrl(cleanKey);
+        const endpointUrl = getDirectGeminiUrl();
 
         const parseGoogleError = async (res) => {
           const raw = await res.text().catch(() => '');
-          try {
-            const j = JSON.parse(raw);
-            return j?.error?.message || raw.slice(0, 220);
-          } catch {
-            return raw.slice(0, 220);
-          }
+          const parsed = safeParseJsonWithRepair(raw);
+          return parsed?.error?.message || raw.slice(0, 220);
         };
 
         if (action === 'simplify') {
@@ -2818,30 +2880,39 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
 3. cards[]: kind="concept" (cardTitle, cardType, simpleMeaning, importantWords[{word, meaning}], simpleExample starting with "For example: ...", examQuestion, examAnswer, examKeywords[], whoAndWhat) AND kind="table" for ANY list of 2+ items (cardTitle, cardType="Comparison Table", memoryAcronym for 3-6 items, rows[{item, simpleMeaning, everydayExample, examKeyword}]).
 4. flashcards[] (6-15 plain-English cards) and quiz[] (5-15 MCQs; extract and solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true, never putting raw MCQ options into cards[]).`;
 
-          const res = await fetch(endpointUrl, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-goog-api-key': cleanKey
-            },
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemInstruction }] },
-              contents: [{ role: 'user', parts: [{ text: `Subject: ${payloadObj.subject || '(auto-detect)'}\nTitle: ${payloadObj.title || '(auto-generate)'}\n\nNOTES:\n${cleaned.slice(0, 50000)}` }] }],
-              generationConfig: {
-                temperature: 0.35,
-                maxOutputTokens: 16384,
-                responseMimeType: 'application/json'
-              }
-            })
-          });
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 25000);
+          let res;
+          try {
+            res = await fetch(endpointUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'x-goog-api-key': cleanKey
+              },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemInstruction }] },
+                contents: [{ role: 'user', parts: [{ text: `Subject: ${payloadObj.subject || '(auto-detect)'}\nTitle: ${payloadObj.title || '(auto-generate)'}\n\nNOTES:\n${cleaned.slice(0, 50000)}` }] }],
+                generationConfig: {
+                  temperature: 0.2,
+                  maxOutputTokens: 8192,
+                  responseMimeType: 'application/json'
+                }
+              }),
+              signal: controller.signal
+            });
+          } finally {
+            clearTimeout(timer);
+          }
           if (!res.ok) {
             const msg = await parseGoogleError(res);
-            throw new Error(`Connection error (${res.status}): ${msg}`);
+            throw new Error(`Study Guide error (${res.status}): ${msg}`);
           }
-          const data = await res.json();
-          const rawJsonStr = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '')
-            .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-          const parsed = JSON.parse(rawJsonStr);
+          const rawRespText = await res.text();
+          const data = safeParseJsonWithRepair(rawRespText);
+          const rawJsonStr = String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '');
+          const parsed = safeParseJsonWithRepair(rawJsonStr);
+          if (!parsed) throw new Error('Study Guide error: received an incomplete response. Please try again!');
           return { ok: true, cleanedText: cleaned, result: parsed };
         }
 
@@ -2850,20 +2921,29 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         const sys = `You are Capy Tutor, a warm, cute study buddy helping Zukieee ("Babyyy") over coffee. Keep replies clear, short, and encouraging.\nLesson: ${mod.title} (${mod.subject})\nNotes:\n${String(mod.originalText || '').slice(0, 22000)}`;
         const contents = (payloadObj.history || []).slice(-6).map(m => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.text }] }));
         contents.push({ role: 'user', parts: [{ text: payloadObj.question }] });
-        const res = await fetch(endpointUrl, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-goog-api-key': cleanKey
-          },
-          body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.55, maxOutputTokens: 700 } })
-        });
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 25000);
+        let res;
+        try {
+          res = await fetch(endpointUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey
+            },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.55, maxOutputTokens: 700 } }),
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(timer);
+        }
         if (!res.ok) {
           const msg = await parseGoogleError(res);
-          throw new Error(`Connection error (${res.status}): ${msg}`);
+          throw new Error(`Study Guide error (${res.status}): ${msg}`);
         }
-        const data = await res.json();
-        return { ok: true, reply: data.candidates[0].content.parts[0].text.trim() };
+        const rawRespText = await res.text();
+        const data = safeParseJsonWithRepair(rawRespText);
+        return { ok: true, reply: String(data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim() };
       }
 
       async function requestOnlineAi(action, bodyPayload) {
@@ -2879,26 +2959,78 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
           return await callGeminiDirectBrowser(action, bodyPayload, backupKey);
         }
 
-        const res = await fetch(AI_ENDPOINT, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            action,
-            ...bodyPayload,
-            apiKey: backupKey || undefined
-          })
-        });
+        const CLIENT_TIMEOUT_MS = 25000;
+        let lastErr = null;
 
-        let data;
-        try { data = await res.json(); }
-        catch { data = { error: `Connection returned status ${res.status}.` }; }
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
 
-        if (!res.ok) {
-          const err = new Error(data.error || `Could not complete request (${res.status}).`);
-          err.errorCode = data.errorCode || '';
-          throw err;
+          try {
+            const res = await fetch(AI_ENDPOINT, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action,
+                ...bodyPayload,
+                apiKey: backupKey || undefined
+              }),
+              signal: controller.signal
+            });
+
+            const rawText = await res.text();
+            const data = safeParseJsonWithRepair(rawText);
+
+            if (!res.ok || (data && data.ok === false)) {
+              const errMsg = data?.error || `Study Guide error (${res.status}): Server took too long or returned an unexpected response.`;
+              const err = new Error(errMsg);
+              err.errorCode = data?.errorCode || '';
+              err.status = res.status;
+              if (attempt === 1 && (res.status === 503 || res.status === 504)) {
+                lastErr = err;
+                await new Promise(r => setTimeout(r, 400));
+                continue;
+              }
+              throw err;
+            }
+
+            if (!data || typeof data !== 'object') {
+              const parseErr = new Error('Study Guide error: received an incomplete response. Please try again!');
+              parseErr.status = 502;
+              if (attempt === 1) {
+                lastErr = parseErr;
+                await new Promise(r => setTimeout(r, 400));
+                continue;
+              }
+              throw parseErr;
+            }
+
+            return data;
+          } catch (err) {
+            if (err?.name === 'AbortError') {
+              const timeoutErr = new Error('Study Guide error: That took longer than 25 seconds — please tap Make It Simple ✨ again!');
+              timeoutErr.status = 504;
+              timeoutErr.isTimeout = true;
+              lastErr = timeoutErr;
+              if (attempt === 1) {
+                await new Promise(r => setTimeout(r, 400));
+                continue;
+              }
+              throw timeoutErr;
+            }
+            if (err.errorCode === 'NO_API_KEY') throw err;
+            lastErr = err;
+            if (attempt === 1 && (err.status === 503 || err.status === 504)) {
+              await new Promise(r => setTimeout(r, 400));
+              continue;
+            }
+            throw err;
+          } finally {
+            clearTimeout(timer);
+          }
         }
-        return data;
+
+        throw lastErr || new Error('Study Guide error: Could not connect right now — please try again!');
       }
 
       /* ==================== ONE-TAP DIRECT LESSON LINK (#study=...) ==================== */
@@ -4319,7 +4451,7 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
             let addedResults = [];
             if (mod.cards.length === 0 && mod.originalText) {
               // Full regeneration for any broken legacy 0-card saved module
-              const chunks = smartChunkText(cleanPasteBox(mod.originalText), 450, 500);
+              const chunks = smartChunkText(cleanPasteBox(mod.originalText), 2000, 2200, 14000);
               for (let i = 0; i < chunks.length; i++) {
                 btn.textContent = `✨ Building Part ${i + 1}/${chunks.length}...`;
                 const r = await requestSimplifyChunkWithRetry({
@@ -4538,23 +4670,24 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         return false;
       }
 
-      function smartChunkText(cleanedText, targetWords = 450, maxWords = 500) {
+      function smartChunkText(cleanedText, targetWords = 2000, maxWords = 2200, maxChars = 14000) {
         const clean = String(cleanedText || '').trim();
         if (!clean) return [];
-        if (countWords(clean) <= maxWords) return [clean];
+        // Keep normal chapters (up to 2,200 words / 14,000 chars) in 1 single fast pass!
+        if (countWords(clean) <= maxWords && clean.length <= maxChars) return [clean];
 
-        // Break into logical paragraphs / lines
+        // Break into logical paragraphs / blocks
         const rawBlocks = clean.split(/\n{2,}/).map(b => b.trim()).filter(Boolean);
         const blocks = [];
         for (const b of rawBlocks) {
-          if (countWords(b) <= maxWords) {
+          if (countWords(b) <= maxWords && b.length <= maxChars) {
             blocks.push(b);
           } else {
             // Split oversized single paragraph safely at sentence boundaries
             const sentences = b.split(/(?<=[.!?])\s+/).filter(Boolean);
             let piece = '';
             for (const sent of sentences) {
-              if (piece && countWords(piece) + countWords(sent) > targetWords) {
+              if (piece && (countWords(piece) + countWords(sent) > targetWords || piece.length + sent.length + 1 > maxChars)) {
                 blocks.push(piece.trim());
                 piece = sent;
               } else {
@@ -4568,34 +4701,34 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         const chunks = [];
         let currentParts = [];
         let currentWordCount = 0;
-        let headingsInChunk = 0;
+        let currentCharCount = 0;
 
         const flushChunk = () => {
           if (currentParts.length) {
             chunks.push(currentParts.join('\n\n').trim());
             currentParts = [];
             currentWordCount = 0;
-            headingsInChunk = 0;
+            currentCharCount = 0;
           }
         };
 
         for (const block of blocks) {
           const bWords = countWords(block);
+          const bChars = block.length + 2;
           const firstLine = block.split('\n')[0] || '';
           const startsBoundary = isBoundaryHeading(firstLine);
 
-          // Split cleanly at heading/subheading boundaries (~2-3 headings or ~400-500 words per micro-chunk)
-          const hitHeadingLimit = startsBoundary && headingsInChunk >= 3 && currentWordCount >= 180;
-          const hitSoftWordBoundary = startsBoundary && currentWordCount >= Math.floor(targetWords * 0.45) && (currentWordCount + bWords > targetWords * 0.85);
+          const hitSoftWordBoundary = startsBoundary && currentWordCount >= Math.floor(targetWords * 0.65) && (currentWordCount + bWords > targetWords);
           const hitHardWordLimit = currentWordCount > 0 && currentWordCount + bWords > maxWords;
+          const hitHardCharLimit = currentCharCount > 0 && currentCharCount + bChars > maxChars;
 
-          if (hitHeadingLimit || hitSoftWordBoundary || hitHardWordLimit) {
+          if (hitSoftWordBoundary || hitHardWordLimit || hitHardCharLimit) {
             flushChunk();
           }
 
           currentParts.push(block);
           currentWordCount += bWords;
-          if (startsBoundary) headingsInChunk += 1;
+          currentCharCount += bChars;
         }
         flushChunk();
 
@@ -4783,12 +4916,13 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
       }
 
       function updateWordCountUI() {
-        const w = countWords(els.rawTextInput.value);
-        if (w > 450) {
-          const estChunks = smartChunkText(cleanPasteBox(els.rawTextInput.value), 450, 500).length;
-          els.wordCountHint.textContent = `${w.toLocaleString()} words • auto-splits into ${estChunks} focused parts ✨`;
+        const cleaned = cleanPasteBox(els.rawTextInput.value);
+        const w = countWords(cleaned);
+        if (w > 2200 || cleaned.length > 14000) {
+          const estChunks = smartChunkText(cleaned, 2000, 2200, 14000).length;
+          els.wordCountHint.textContent = `${w.toLocaleString()} words • auto-splits into ${estChunks} parts ✨`;
         } else {
-          els.wordCountHint.textContent = `${w} word${w === 1 ? '' : 's'}`;
+          els.wordCountHint.textContent = `${w.toLocaleString()} word${w === 1 ? '' : 's'}`;
         }
       }
 
@@ -4915,7 +5049,8 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         const userSubject = els.subjectInput.value.trim();
         const userTitle = els.titleInput.value.trim();
         const cleanedOriginal = cleanPasteBox(rawText);
-        const chunks = smartChunkText(cleanedOriginal, 450, 500);
+        const totalInputWords = countWords(cleanedOriginal);
+        const chunks = smartChunkText(cleanedOriginal, 2000, 2200, 14000);
         const totalChunks = chunks.length;
 
         els.simplifySubmitBtn.disabled = true;
@@ -4931,60 +5066,80 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         try {
           const chunkResults = [];
           let detectedSubject = userSubject;
+          let hadLatePartTimeout = false;
 
           for (let i = 0; i < totalChunks; i++) {
             const partNum = i + 1;
-            const startPct = Math.round((i / totalChunks) * 82);
-            setChunkProgress(
-              `🦫 Turning Part ${partNum} of ${totalChunks} into easy cards... Take a deep breath, you've got this! 💙`,
-              Math.max(8, startPct)
-            );
-
-            const aiResult = await requestSimplifyChunkWithRetry(
-              {
-                rawText: chunks[i],
-                subject: detectedSubject,
-                title: userTitle,
-                chunkIndex: partNum,
-                totalChunks
-              },
-              () => {
-                setChunkProgress(`🦫 Double-checking Part ${partNum} of ${totalChunks} so zero cards are missed... 💙`, Math.max(12, startPct));
-              }
-            );
-
-            if (!detectedSubject && (aiResult.subject || aiResult.subjectName)) {
-              detectedSubject = aiResult.subject || aiResult.subjectName;
-            }
-            chunkResults.push(aiResult);
-
+            const startPct = Math.round((i / totalChunks) * 84);
             setChunkProgress(
               totalChunks > 1
-                ? `✅ Finished Part ${partNum} of ${totalChunks}! 💙`
-                : `✅ Built initial study cards! Checking 100% topic coverage... 💙`,
-              Math.round((partNum / totalChunks) * 84)
+                ? `🦫 Turning Part ${partNum} of ${totalChunks} into easy cards... Take a deep breath, you've got this! 💙`
+                : `🦫 Turning your notes into easy cards... Take a deep breath, you've got this! 💙`,
+              Math.max(10, startPct)
             );
+
+            try {
+              const aiResult = await requestSimplifyChunkWithRetry(
+                {
+                  rawText: chunks[i],
+                  subject: detectedSubject,
+                  title: userTitle,
+                  chunkIndex: partNum,
+                  totalChunks
+                },
+                () => {
+                  setChunkProgress(`🦫 Double-checking Part ${partNum} of ${totalChunks} so zero cards are missed... 💙`, Math.max(14, startPct));
+                }
+              );
+
+              if (!detectedSubject && (aiResult.subject || aiResult.subjectName)) {
+                detectedSubject = aiResult.subject || aiResult.subjectName;
+              }
+              chunkResults.push(aiResult);
+
+              setChunkProgress(
+                totalChunks > 1
+                  ? `✅ Finished Part ${partNum} of ${totalChunks}! 💙`
+                  : `✅ Study cards ready! 💙`,
+                Math.round((partNum / totalChunks) * 90)
+              );
+            } catch (chunkErr) {
+              if (chunkErr.errorCode === 'NO_API_KEY') throw chunkErr;
+              // Never throw away partial progress: if at least 1 earlier part produced cards, keep and display them!
+              if (chunkResults.length > 0) {
+                console.warn(`Part ${partNum} failed/timed out — keeping ${chunkResults.length} completed part(s):`, chunkErr);
+                hadLatePartTimeout = true;
+                break;
+              }
+              throw chunkErr;
+            }
           }
 
           let newMod = mergeChunkResults(chunkResults, userSubject, userTitle, cleanedOriginal);
 
-          // Automatic full-topic completion pass BEFORE displaying the finished lesson!
-          if (newMod && newMod.cards.length > 0) {
+          // Only run the extra missing-topic completion pass for very long chapters (> 2,200 words)
+          if (!hadLatePartTimeout && totalInputWords > 2200 && newMod && newMod.cards.length > 0) {
             const prelimAudit = auditTopicCoverage(newMod);
             const missingCount = prelimAudit.total - prelimAudit.coveredCount;
             if (missingCount > 0) {
-              setChunkProgress(`✨ Completing remaining ${missingCount} subtopic${missingCount === 1 ? '' : 's'}... 💙`, 88);
-              const followUps = await autoFillRemainingSubtopics(newMod, (label) => {
-                setChunkProgress(`${label} 💙`, 93);
-              });
-              if (followUps.length > 0) {
-                chunkResults.push(...followUps);
-                newMod = mergeChunkResults(chunkResults, userSubject, userTitle, cleanedOriginal);
+              setChunkProgress(`✨ Completing remaining ${missingCount} subtopic${missingCount === 1 ? '' : 's'}... 💙`, 92);
+              try {
+                const followUps = await autoFillRemainingSubtopics(newMod, (label) => {
+                  setChunkProgress(`${label} 💙`, 95);
+                });
+                if (followUps.length > 0) {
+                  chunkResults.push(...followUps);
+                  newMod = mergeChunkResults(chunkResults, userSubject, userTitle, cleanedOriginal);
+                }
+              } catch (followErr) {
+                if (followErr.errorCode === 'NO_API_KEY') throw followErr;
+                console.warn('Extra subtopic pass timed out — keeping completed cards:', followErr);
+                hadLatePartTimeout = true;
               }
             }
           }
 
-          setChunkProgress('✅ 100% Study guide ready! 💙', 100);
+          setChunkProgress('✅ Study guide ready! 💙', 100);
 
           if (!newMod || !newMod.cards.length) {
             throw new Error('Could not build cards from that paste—please tap Make It Simple ✨ once more!');
@@ -5014,8 +5169,12 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
           closeModal(els.pasteModal);
           renderAll(true);
           spawnFloatingHearts(els.openPasteBtn);
-          const kcNote = newMod.knowledgeCheckCount ? ` + ${newMod.knowledgeCheckCount} Knowledge Check Qs` : '';
-          showToast(`✨ Built ${newMod.cards.length} easy cards${kcNote} from ${totalChunks} part${totalChunks === 1 ? '' : 's'}! 💙`);
+          if (hadLatePartTimeout) {
+            showToast('🦫 Study cards ready! (One late section timed out — tap Simplify again if anything is missing)');
+          } else {
+            const kcNote = newMod.knowledgeCheckCount ? ` + ${newMod.knowledgeCheckCount} Knowledge Check Qs` : '';
+            showToast(`✨ Built ${newMod.cards.length} easy cards${kcNote} from ${totalChunks} part${totalChunks === 1 ? '' : 's'}! 💙`);
+          }
         } catch (err) {
           if (err.errorCode === 'NO_API_KEY') {
             showToast('⚙️ Open Study Preferences to add a backup access key!');
