@@ -5,8 +5,11 @@
 
 import { GoogleGenAI } from '@google/genai';
 
-const GEMINI_DIRECT_MODEL = 'gemini-2.5-flash';
-const GEMINI_DIRECT_FALLBACK_MODEL = 'gemini-2.5-flash-lite';
+const GEMINI_DIRECT_MODELS = [
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-flash-latest'
+];
 const GEMINI_GATEWAY_MODELS = ['gemini-flash-latest', 'gemini-3.1-flash-lite', 'gemini-3.8-flash'];
 
 const LMS_CLUTTER_EXACT = new Set([
@@ -59,7 +62,7 @@ function getEnvVar(name) {
   return String(fromNetlify || process.env[name] || '').trim();
 }
 
-function getDirectGeminiEndpoint(modelName = GEMINI_DIRECT_MODEL) {
+function getDirectGeminiEndpoint(modelName = GEMINI_DIRECT_MODELS[0]) {
   return `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
 }
 
@@ -88,7 +91,7 @@ async function sendDirectRequest(cleanKey, modelName, { systemInstruction, conte
       googleMsg = errBody.slice(0, 260).trim();
     }
     const status = res.status;
-    const error = new Error(googleMsg ? `Gemini API error (${status}): ${googleMsg}` : `Gemini API error (${status}).`);
+    const error = new Error(googleMsg ? `Study Guide error (${status}): ${googleMsg}` : `Study Guide error (${status}).`);
     error.status = status;
     error.details = googleMsg || errBody.slice(0, 260);
     throw error;
@@ -97,7 +100,7 @@ async function sendDirectRequest(cleanKey, modelName, { systemInstruction, conte
   const data = await res.json();
   const textOut = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!textOut) {
-    const error = new Error('Gemini returned an empty response. Please try again!');
+    const error = new Error('Study Guide returned an empty response. Please try again!');
     error.status = 502;
     throw error;
   }
@@ -133,16 +136,19 @@ async function callDirectKey(apiKey, { systemInstruction, contents, generationCo
     }
   };
 
-  try {
-    return await tryModel(GEMINI_DIRECT_MODEL);
-  } catch (err) {
-    const msg = String(err?.details || err?.message || '').toLowerCase();
-    const isModelUnsupported = err?.status === 404 || /not found|unsupported|not supported/.test(msg);
-    if (isModelUnsupported) {
-      return await tryModel(GEMINI_DIRECT_FALLBACK_MODEL);
+  let lastErr = null;
+  for (const modelName of GEMINI_DIRECT_MODELS) {
+    try {
+      return await tryModel(modelName);
+    } catch (err) {
+      lastErr = err;
+      // Do not keep trying fallback models if the key itself is invalid/unauthorized
+      if (err?.status === 401 || err?.status === 403) {
+        throw err;
+      }
     }
-    throw err;
   }
+  throw lastErr || new Error('Study Guide error: could not reach the service. Please try again!');
 }
 
 async function callNetlifyGateway({ systemInstruction, contents, generationConfig }) {
@@ -725,7 +731,7 @@ export default async (req) => {
       ok: true,
       serverConfigured: Boolean(serverKey),
       gatewayActive,
-      model: gatewayActive ? GEMINI_GATEWAY_MODELS[0] : GEMINI_DIRECT_MODEL
+      model: gatewayActive ? GEMINI_GATEWAY_MODELS[0] : GEMINI_DIRECT_MODELS[0]
     });
   }
 
@@ -745,7 +751,7 @@ export default async (req) => {
   if (!backupKey && !serverKey) {
     return Response.json({
       errorCode: 'NO_API_KEY',
-      error: 'Gemini AI is almost ready! Add GEMINI_API_KEY in Netlify environment variables or paste a free backup key in 🔑 AI Setup.'
+      error: 'Almost ready! Open Study Preferences to add an optional backup access key.'
     }, { status: 400 });
   }
 
@@ -760,7 +766,7 @@ export default async (req) => {
   } catch (err) {
     const status = err?.status && err.status >= 400 && err.status < 600 ? err.status : 500;
     return Response.json({
-      error: err.message || 'Something went wrong talking to Gemini AI.',
+      error: err.message || 'Study Guide error: something went wrong. Please try again!',
       details: err.details || undefined
     }, { status });
   }

@@ -2162,12 +2162,8 @@
 
       const AI_ENDPOINT = '/.netlify/functions/ai';
 
-      function getDirectGeminiUrl(apiKey) {
-        const cleanKey = String(apiKey || '').trim();
-        if (cleanKey.startsWith('AQ.')) {
-          return `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
-        }
-        return `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      function getDirectGeminiUrl() {
+        return 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent';
       }
 
       const SWEET_QUOTES = [
@@ -2431,10 +2427,17 @@
           .replace(/'/g, '&#39;');
       }
 
+      function cleanToastMessage(message) {
+        let msg = String(message ?? '');
+        msg = msg.replace(/(?:🦫\s*)?Gemini\s+API\s+error/gi, '🦫 Study Guide error');
+        msg = msg.replace(/🦫\s*🦫\s*/g, '🦫 ');
+        return msg;
+      }
+
       function showToast(message) {
         const toast = document.createElement('div');
         toast.className = 'toast';
-        toast.textContent = message;
+        toast.textContent = cleanToastMessage(message);
         els.toastWrap.appendChild(toast);
         setTimeout(() => {
           toast.style.opacity = '0';
@@ -2817,7 +2820,10 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
 
           const res = await fetch(endpointUrl, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': cleanKey
+            },
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: systemInstruction }] },
               contents: [{ role: 'user', parts: [{ text: `Subject: ${payloadObj.subject || '(auto-detect)'}\nTitle: ${payloadObj.title || '(auto-generate)'}\n\nNOTES:\n${cleaned.slice(0, 50000)}` }] }],
@@ -2846,7 +2852,10 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         contents.push({ role: 'user', parts: [{ text: payloadObj.question }] });
         const res = await fetch(endpointUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': cleanKey
+          },
           body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents, generationConfig: { temperature: 0.55, maxOutputTokens: 700 } })
         });
         if (!res.ok) {
