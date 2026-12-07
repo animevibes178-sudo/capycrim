@@ -86,7 +86,15 @@ function cleanGeneratedText(str) {
   // 3. Collapse repeated phrase loops (3+ words repeated 3+ times in a row)
   out = out.replace(/\b((?:\S+\s+){2,}\S+)(?:\s*[.,;!?-]?\s*\1){2,}/gi, '$1');
 
-  return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+  // Preserve intentional \n\n mini-paragraph breaks while tidying horizontal spaces
+  return out
+    .replace(/\r\n/g, '\n')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/[ \t]+([.,!?;:])/g, '$1')
+    .trim();
 }
 
 function sanitizeResultStrings(value) {
@@ -503,7 +511,184 @@ function splitTermEntries(raw) {
       pushEntry(term || meaning, meaning || 'Key term to remember for exams.', highlightPhrase);
     }
   }
-  return out.slice(0, 12);
+  return out.slice(0, 40);
+}
+
+function splitSentencesSafe(text) {
+  const s = String(text || '').replace(/\r\n/g, '\n').trim();
+  if (!s) return [];
+  const abbrevRx = /\b(?:No|Nos|Art|Sec|s|al|et|Dr|Mr|Mrs|Ms|Prof|St|Vol|p|pp|Ch|Fig|Inc|Ltd|Jr|Sr|vs|v|cf|e\.g|i\.e|R\.A|C\.M\.O|U\.S|Ph\.D|Rev|Pres|Rep|Dept|Gov|Sen|Hon)\.$/i;
+  const sentences = [];
+  let start = 0;
+
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\n') {
+      const piece = s.slice(start, i).trim();
+      if (piece) sentences.push(piece);
+      start = i + 1;
+      continue;
+    }
+    if ((ch === '.' || ch === '!' || ch === '?') && (i + 1 === s.length || /\s/.test(s[i + 1]))) {
+      const prefix = s.slice(Math.max(0, i - 18), i + 1);
+      if (ch === '.' && (abbrevRx.test(prefix) || /(?:^|[\s(])[A-Z]\.$/.test(prefix))) {
+        continue;
+      }
+      const piece = s.slice(start, i + 1).trim();
+      if (piece) sentences.push(piece);
+      start = i + 1;
+    }
+  }
+  const tail = s.slice(start).trim();
+  if (tail) sentences.push(tail);
+  return sentences;
+}
+
+function extractPurposeHighlight(meaningText) {
+  const s = String(meaningText || '').trim();
+  if (!s) return '';
+  const m = s.match(/\b((?:integrates?|protects?|mandates?|requires?|ensures?|guarantees?|establishes?|promotes?|recognizes?|defines?|emphasizes?|highlights?|states?\s+that|provides?\s+for|aims?\s+to|focuses?\s+on|right\s+to|purpose\s+is\s+to)\s+[^.;!?]{6,78}\b)/i);
+  return m ? m[1].trim() : '';
+}
+
+function extractSourceEntities(cleanedText) {
+  const sentences = splitSentencesSafe(cleanedText);
+  const found = [];
+  const seen = new Set();
+
+  const addEntity = (term, sentenceText) => {
+    let cleanTerm = String(term || '').replace(/\s+/g, ' ').trim();
+    if (!/\bet\s+al\.$/i.test(cleanTerm)) {
+      cleanTerm = cleanTerm.replace(/[.,;:]+$/, '').trim();
+    }
+    const cleanMeaning = String(sentenceText || '').replace(/\s+/g, ' ').trim();
+    if (!cleanTerm || cleanTerm.length < 3) return;
+    const normKey = cleanTerm.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!normKey || seen.has(normKey)) return;
+    // Avoid adding a shorter duplicate substring of an already-captured entity (e.g. "CHED (2019)" vs "CHED Memorandum Order No. 02, Series of 2019")
+    for (const existing of found) {
+      const exKey = existing.term.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (exKey.includes(normKey) || (normKey.includes(exKey) && existing.meaning === cleanMeaning)) {
+        if (cleanTerm.length > existing.term.length) {
+          existing.term = cleanTerm;
+          existing.word = cleanTerm;
+        }
+        return;
+      }
+    }
+    seen.add(normKey);
+    found.push({
+      term: cleanTerm,
+      word: cleanTerm,
+      meaning: cleanMeaning,
+      highlightPhrase: extractPurposeHighlight(cleanMeaning)
+    });
+  };
+
+  const entityPatterns = [
+    /\bCHED\s+Memorandum\s+Order(?:\s+No\.?)?\s*\d+(?:,?\s*(?:Series\s+of|s\.?)\s*\d{4})?(?:\s*\([^)]{2,40}\))?/gi,
+    /\bCMO(?:\s+No\.?)?\s*\d+(?:,?\s*(?:Series\s+of|s\.?)\s*\d{4})?/gi,
+    /\bCHED\s*\(\d{4}\)/gi,
+    /\bRepublic\s+Act(?:\s+No\.?)?\s*\d+(?:\s*\([^)]{2,60}\))?/gi,
+    /\bR\.?A\.?\s*(?:No\.?\s*)?\d+(?:\s*\([^)]{2,60}\))?/gi,
+    /\b(?:Executive\s+Order|Presidential\s+Decree|Batas\s+Pambansa|Department\s+Order)(?:\s+No\.?)?\s*\d+(?:,?\s*(?:Series\s+of|s\.?)\s*\d{4})?(?:\s*\([^)]{2,50}\))?/gi,
+    /\b[A-Z][a-z]+(?:\s+(?:&|and)\s+[A-Z][a-z]+)?\s+et\s+al\.?(?:\s*\(\d{4}[a-z]?\))?/g,
+    /\b[A-Z][a-z]+(?:\s+(?:&|and)\s+[A-Z][a-z]+)\s*\(\d{4}[a-z]?\)/g,
+    /\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?\s*\((?:18|19|20)\d{2}[a-z]?\)/g
+  ];
+
+  for (const sent of sentences) {
+    // 1. Check explicit Term → Definition or Term: Definition line
+    if (sent.includes('→') || sent.includes('->')) {
+      for (const parsed of splitTermString(sent)) {
+        addEntity(parsed.term, parsed.meaning);
+      }
+    }
+    // 2. Extract every Law, Memorandum Order, Republic Act, and Scholar/Author citation
+    for (const rx of entityPatterns) {
+      rx.lastIndex = 0;
+      let m;
+      while ((m = rx.exec(sent)) !== null) {
+        addEntity(m[0], sent);
+      }
+    }
+  }
+
+  return found;
+}
+
+function ensureAllSourceEntitiesCaptured(cleanedText, cards) {
+  if (!cleanedText || !Array.isArray(cards) || !cards.length) return cards;
+  const sourceEntities = extractSourceEntities(cleanedText);
+  if (!sourceEntities.length) return cards;
+
+  // Check everything already captured inside importantWords across all cards
+  const capturedTerms = [];
+  for (const c of cards) {
+    if (c.kind === 'concept' && Array.isArray(c.importantWords)) {
+      for (const w of c.importantWords) {
+        capturedTerms.push(`${w.term || w.word || ''} ${w.meaning || ''}`.toLowerCase());
+      }
+    } else if (c.kind === 'table' && Array.isArray(c.rows)) {
+      for (const r of c.rows) {
+        capturedTerms.push(`${r.item || ''} ${r.simpleMeaning || ''}`.toLowerCase());
+      }
+    }
+  }
+  const capturedHaystack = capturedTerms.join(' ');
+
+  const missingEntities = sourceEntities.filter((ent) => {
+    const low = ent.term.toLowerCase();
+    if (capturedHaystack.includes(low)) return false;
+    // Also check core number/name match (e.g. "10908", "8371", "jacob", "02")
+    const numMatch = low.match(/\b\d{2,5}\b/);
+    if (numMatch && capturedHaystack.includes(numMatch[0]) && (
+      (low.includes('republic') && /republic|r\.?a\.?/.test(capturedHaystack)) ||
+      (low.includes('ched') && /ched|cmo/.test(capturedHaystack))
+    )) {
+      return false;
+    }
+    if (low.includes('et al')) {
+      const surname = low.split(/\s+/)[0];
+      if (surname && capturedHaystack.includes(surname)) return false;
+    }
+    return true;
+  });
+
+  if (!missingEntities.length) return cards;
+
+  // Attach any missed source laws/orders/authors to the most relevant concept card (or first concept card)
+  const conceptCards = cards.filter(c => c.kind === 'concept');
+  if (conceptCards.length > 0) {
+    const targetCard = conceptCards[0];
+    targetCard.importantWords = Array.isArray(targetCard.importantWords) ? targetCard.importantWords : [];
+    for (const ent of missingEntities) {
+      targetCard.importantWords.push(ent);
+    }
+  } else {
+    cards.push({
+      kind: 'concept',
+      type: 'concept',
+      cardTitle: 'Key Laws, Orders & Authors',
+      title: 'Key Laws, Orders & Authors',
+      cardType: 'Law / Rule',
+      whyItMatters: 'Every law, order, and scholar mentioned in your notes is preserved here for exam recall.',
+      simpleMeaning: missingEntities.map(e => e.meaning).join('\n\n'),
+      meaning: missingEntities.map(e => e.meaning).join('\n\n'),
+      memoryTrick: '',
+      importantWords: missingEntities,
+      simpleExample: '',
+      example: '',
+      examKeywords: missingEntities.map(e => e.term).slice(0, 6),
+      keywords: missingEntities.map(e => e.term).slice(0, 6),
+      whoAndWhat: '',
+      examQuestion: 'What key laws, orders, and authors are covered in this lesson?',
+      examAnswer: missingEntities.map(e => e.term).join(', '),
+      examCue: `If asked: "What key laws, orders, and authors are covered?" → Answer: ${missingEntities.map(e => e.term).join(', ')}`
+    });
+  }
+
+  return cards;
 }
 
 function normalizeImportantWords(rawWords) {
@@ -618,13 +803,13 @@ async function handleSimplify(body, backupKey) {
 NEVER dump raw pasted textbook paragraphs or stiff academic wording onto cards!
 
 CRITICAL RULES:
-1. AUTO-IGNORE "COPY ALL" CLUTTER: First identify the main academic lesson/topic in the pasted text. Completely ignore and exclude any unrelated webpage menus, dashboard labels, LMS navigation words (Home, Dashboard, Modules, Assignments, Announcements, Syllabus, Grades, Next, Previous, Submit, Log out, Page numbers, Copyright footers), or stray off-topic text from Ctrl+A / "Select All" pastes.
-2. SOURCE-ONLY ACCURACY: Use ONLY facts, authors, dates, definitions, laws, formulas, and concepts explicitly written in the user's module text. NEVER invent or pull in outside historical claims, dates, or definitions not in the text.
-3. FRIENDLY + CONCISE + COLOR-CODED HIGHLIGHTS: Explain each concept in a warm, clear student tone (2–3 crisp sentences max per card so generation finishes fast). Use two highlight markers:
-   - Wrap Laws, Republic Acts, CHED Orders, Years, Scholars, & Core Legal Terms in **double asterisks** (e.g. **Republic Act No. 10908**, **CHED (2019)**, **Walsh (2012)**) → rendered in Soft Sky-Blue.
-   - Wrap Core Purpose, Rights, & Key Exam Takeaways in ==double equals== (e.g. ==protects indigenous peoples' rights==, ==integrates Moro and IP history==) → rendered in Soft Warm-Amber.
-4. ZERO PEP-TALK OR EMOJI LOOPS IN CARDS: NEVER include nicknames ("Babyyy"), cheerleading sentences ("You've got this", "Let's ace this"), or emoji chains inside card definitions, important words, tables, flashcards, or quiz explanations. Keep study content crisp and focused.
-5. FULL LESSON COVERAGE: Cover every real lesson heading, etymology/root word, scholar/author + year, definition, and every item inside 2+ item lists (putting any list of 2+ items into a Comparison Table kind="table" with every row included). NEVER return an empty cards[] array.
+1. ZERO INFORMATION LOSS RULE: DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail from the pasted text. Include EVERY SINGLE ONE of them.
+2. AUTO-IGNORE "COPY ALL" CLUTTER: First identify the main academic lesson/topic in the pasted text. Ignore unrelated webpage menus, dashboard labels, LMS navigation words (Home, Dashboard, Modules, Assignments, Announcements, Syllabus, Grades, Next, Previous, Submit, Log out, Page numbers, Copyright footers), or stray UI buttons.
+3. SOURCE-ONLY ACCURACY: Use ONLY facts, authors, dates, definitions, laws, formulas, and concepts explicitly written in the user's module text. NEVER invent or pull in outside historical claims, dates, or definitions not in the text.
+4. COMPLETE, SCANNABLE + COLOR-CODED HIGHLIGHTS: Keep every single fact and provision intact in clear plain English, broken into short, readable 2-sentence mini-paragraphs separated by \\n\\n so nothing looks like a wall of text. Use two highlight markers:
+   - Wrap Laws, Republic Acts, CHED/Memorandum Orders, Years, Scholars/Authors, & Core Legal Terms in **double asterisks** (e.g. **CHED Memorandum Order No. 02, Series of 2019**, **Republic Act No. 10908**, **Republic Act No. 8371 (IPRA of 1997)**, **Jacob et al.**) → rendered in Soft Sky-Blue (#E0F2FE).
+   - Wrap Core Purpose, Rights, & Key Exam Takeaways in ==double equals== (e.g. ==protects indigenous peoples' rights==, ==integrates Moro and IP history==) → rendered in Soft Warm-Amber (#FEF3C7).
+5. ZERO PEP-TALK OR EMOJI LOOPS IN CARDS: NEVER include nicknames ("Babyyy"), cheerleading sentences ("You've got this", "Let's ace this"), or emoji chains inside card definitions, important words, tables, flashcards, or quiz explanations.
 
 Formatting Rules:
 1. subjectName: Auto-detect the academic subject accurately unless specified.
@@ -632,21 +817,21 @@ Formatting Rules:
 3. overallSummary: 1–2 clear, friendly sentences summarizing the lesson.
 4. cheatSheet:
    - scholars[]: EVERY theorist/author + year explicitly mentioned in the text with a crisp 1-line meaning.
-   - lawsFormulas[]: EVERY law/article/root word/formula explicitly mentioned in the text with a crisp 1-line meaning.
+   - lawsFormulas[]: EVERY Republic Act, Memorandum Order, law/article, root word, or formula explicitly mentioned in the text with its full 1-line meaning.
    - enumerations[]: EVERY grouped list (2+ items) from the text.
-   - keyTerms[]: Key terms from the text with crisp 1-line plain-English meanings.
-5. cards[] — ordered top-to-bottom covering all real lesson content:
+   - keyTerms[]: EVERY key term from the text with a clear plain-English meaning.
+5. cards[] — ordered top-to-bottom covering 100% of all real lesson content without dropping a single detail:
    - kind="concept":
-     * cardTitle: clear natural title (e.g. "Latin Root: Crimen & Logia", "Republic Act No. 10908")
+     * cardTitle: clear natural title (e.g. "Legal Basis & Key Laws", "Republic Act No. 10908")
      * cardType: "Definition", "Etymology", "Who & What", "Law / Rule", "Formula", or "Concept"
      * whyItMatters: 1 bold, crystal-clear sentence summarizing the main takeaway and why it matters for exams (using **...** and ==...== markers).
-     * simpleMeaning: 2–3 crisp, friendly sentences in plain English using **...** for laws/terms/years and ==...== for purpose/rights/exam takeaways.
-     * memoryTrick: 1 short, easy-to-remember memory cue or line (e.g., "10908 = History Integrate").
-     * importantWords: array of 2–5 separate clean objects [{ term, meaning, highlightPhrase }] — NEVER merge two terms into one entry! Each meaning is 1 short plain-English line and highlightPhrase is the exact short core action/purpose phrase inside meaning to highlight in warm amber.
+     * simpleMeaning: Cover ALL topics, laws, authors, dates, and details in this section (NEVER just the first sentence!), broken into short, readable 2-sentence mini-paragraphs separated by \\n\\n with **sky-blue** and ==warm-amber== highlights.
+     * memoryTrick: 1 short, easy-to-remember memory cue or line (e.g., "10908 = History Integrate · 8371 = IPRA Rights").
+     * importantWords: MUST extract EVERY SINGLE law, Republic Act, Memorandum Order, scholar/author, date, or key term mentioned in this section as separate clean objects [{ term, meaning, highlightPhrase }]! If the text mentions 5 laws/authors (e.g. CHED Memorandum Order No. 02 Series of 2019, Republic Act No. 10908, Republic Act No. 8371 (IPRA of 1997), Jacob et al., etc.), importantWords MUST contain ALL 5 items—NEVER just 1 and NEVER merge two terms into one entry! Keep each item's meaning complete with all specific facts (who/what it covers, full purpose, key provisions) in plain English, and set highlightPhrase to the exact core purpose/right phrase inside meaning for warm-amber highlighting.
      * simpleExample: ONE short concrete real-life example starting with "For example: ..." using **...** and ==...== markers.
      * examQuestion: crisp likely exam question
      * examAnswer: direct 1-line exam answer using ONLY source facts
-     * examKeywords: 2–4 trigger words/names/years from the text
+     * examKeywords: 2–6 trigger words/names/laws/years from the text
      * whoAndWhat: "Name (Year) → 1-line source fact" if tied to a person, else ""
    - kind="table" for ANY list of 2+ related items:
      * cardTitle: clean group title keeping exact count/heading (e.g. "4 Natures of Criminology", "3 Views of Crime")
@@ -654,31 +839,31 @@ Formatting Rules:
      * whyItMatters: 1 crisp sentence explaining what this grouped list covers and why it's tested.
      * memoryAcronym: short acronym for 3–6 items (e.g. "A-S-D-N: Applied · Social · Dynamic · Nationalistic"), else ""
      * memoryTrick: 1 short memory cue for recalling the list, else ""
-     * rows[]: EVERY item in the list with { item, simpleMeaning (1 crisp sentence with **...** / ==...== highlights), everydayExample ("For example: ..."), examKeyword (1–4 words) }
-6. flashcards[]: 4 to 8 crisp study flashcards using ONLY facts from the text.
-7. quiz[]: 3 to 6 multiple-choice questions (4 distinct options, 0-based correctIndex, crisp 1-line explanation with zero pep-talk/emojis, fromKnowledgeCheck boolean). Solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true and strip raw A/B/C/D options from cards[].`;
+     * rows[]: EVERY item in the list with { item, simpleMeaning (complete plain-English sentence with **...** / ==...== highlights), everydayExample ("For example: ..."), examKeyword (1–4 words) }
+6. flashcards[]: 4 to 10 crisp study flashcards covering EVERY law, order, author, and key term from the text.
+7. quiz[]: 3 to 8 multiple-choice questions (4 distinct options, 0-based correctIndex, crisp 1-line explanation with zero pep-talk/emojis, fromKnowledgeCheck boolean). Solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true and strip raw A/B/C/D options from cards[].`;
 
   const missingFocusNote = missingTopics.length
     ? `\nCREATE DEDICATED CARDS/TABLES FOR EACH OF THESE REMAINING SUBTOPICS:\n${missingTopics.map((t, i) => `${i + 1}. ${t}`).join('\n')}\n`
     : '';
 
   const chunkContextNote = totalChunks > 1
-    ? `Part ${chunkIndex} of ${totalChunks} of the lesson. Cover every real lesson heading, scholar, root word, and list item in this part concisely using ONLY source facts.`
-    : `Cover every real lesson heading, scholar, root word, and list item concisely using ONLY source facts.`;
+    ? `Part ${chunkIndex} of ${totalChunks} of the lesson. DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail in this part.`
+    : `DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail in these notes.`;
 
   const userPrompt = `Preferred Subject (auto-detect if blank): ${preferredSubject || '(auto-detect)'}
 Preferred Lesson Title (auto-generate if blank): ${preferredTitle || '(auto-generate)'}
 ${chunkContextNote}${missingFocusNote}
 
-RULES REMINDER:
-- Ignore any webpage/LMS clutter or off-topic UI text.
-- Use ONLY facts explicitly written in the notes below (never invent outside claims).
-- Keep each card concise (2–3 crisp sentences) and wrap key terms/names/core meanings in **double asterisks**.
+ZERO INFORMATION LOSS REMINDER:
+- DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail from the pasted text. Include EVERY SINGLE ONE of them!
+- In importantWords[], list EVERY single law, order, author/scholar, and key term mentioned in the text as its own separate { term, meaning, highlightPhrase } entry with complete facts—never just 1 item!
+- In simpleMeaning, cover ALL topics and laws in short 2-sentence mini-paragraphs separated by \\n\\n.
+- Wrap laws/orders/authors/years in **double asterisks** and core purpose/rights in ==double equals==.
 - ZERO nicknames, ZERO cheerleading pep-talks, ZERO emoji spam inside cards or explanations.
-- Put every 2+ item list into a Comparison Table (kind="table") with all rows.
 
 SOURCE NOTES:
-${cleanedText.slice(0, 16000)}`;
+${cleanedText.slice(0, 18000)}`;
 
   const responseSchema = {
     type: 'OBJECT',
@@ -811,8 +996,8 @@ ${cleanedText.slice(0, 16000)}`;
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.25,
-        maxOutputTokens: 3600,
+        temperature: 0.2,
+        maxOutputTokens: 8192,
         responseSchema
       }
     });
@@ -822,7 +1007,7 @@ ${cleanedText.slice(0, 16000)}`;
 
   // Automatic 1-time simplified retry if the model ever returns 0 cards (or when simplifiedRetry is requested)
   if (normalizedCards.length === 0) {
-    const retryPrompt = `Turn EVERY real lesson heading, definition, scholar, and list in the source notes below into JSON study cards inside "cards". Ignore webpage menus/navigation clutter. Use ONLY facts from the notes. Wrap laws/terms/years in **double asterisks** and core purpose/rights in ==double equals==. Zero nicknames or emoji chains.
+    const retryPrompt = `DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail from the source notes below. Include EVERY SINGLE ONE of them in cards[] and importantWords[]. Ignore webpage menus/navigation clutter. Wrap laws/orders/authors/years in **double asterisks** and core purpose/rights in ==double equals==. Break simpleMeaning into short 2-sentence mini-paragraphs separated by \\n\\n. Zero nicknames or emoji chains.
 Return ONLY valid JSON with:
 {
   "subjectName": "${preferredSubject || 'General Studies'}",
@@ -835,9 +1020,9 @@ Return ONLY valid JSON with:
       "cardTitle": "Topic Title",
       "cardType": "Concept",
       "whyItMatters": "1 crisp takeaway sentence explaining why this matters.",
-      "simpleMeaning": "2 concise sentences with **key terms** and ==core purpose== highlighted.",
+      "simpleMeaning": "2-sentence mini-paragraph 1 covering first facts with **laws/terms** and ==purpose==.\\n\\n2-sentence mini-paragraph 2 covering remaining facts without dropping anything.",
       "memoryTrick": "1 short easy memory cue.",
-      "importantWords": [{ "term": "Term", "meaning": "Clear short meaning", "highlightPhrase": "core action phrase" }],
+      "importantWords": [{ "term": "Full Law/Order/Author/Term", "meaning": "Complete plain-English meaning with all facts", "highlightPhrase": "core purpose or right" }],
       "simpleExample": "For example: concrete real-life scenario",
       "examQuestion": "What is ...?",
       "examAnswer": "Direct 1-line source-only answer",
@@ -851,7 +1036,7 @@ Return ONLY valid JSON with:
       "whyItMatters": "1 crisp takeaway sentence.",
       "memoryAcronym": "",
       "memoryTrick": "",
-      "rows": [{ "item": "Item 1", "simpleMeaning": "Simple ==meaning==", "everydayExample": "For example: ...", "examKeyword": "Keyword" }]
+      "rows": [{ "item": "Item 1", "simpleMeaning": "Complete ==meaning==", "everydayExample": "For example: ...", "examKeyword": "Keyword" }]
     }
   ],
   "flashcards": [{ "front": "Question?", "back": "Answer" }],
@@ -859,15 +1044,15 @@ Return ONLY valid JSON with:
 }
 ${missingFocusNote}
 SOURCE NOTES:
-${cleanedText.slice(0, 14000)}`;
+${cleanedText.slice(0, 16000)}`;
 
     const retryText = await callGeminiWithFallback(backupKey, {
-      systemInstruction: 'You are a concise study guide writer. Use ONLY source facts, ignore webpage clutter, wrap laws/terms in **double asterisks** and core purpose/rights in ==double equals==, and never include nicknames or emoji chains.',
+      systemInstruction: 'You are a zero-loss study guide writer. DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail. Include EVERY SINGLE ONE in importantWords[] and simpleMeaning mini-paragraphs.',
       contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        temperature: 0.25,
-        maxOutputTokens: 3600
+        temperature: 0.2,
+        maxOutputTokens: 8192
       }
     });
     const retryParsed = safeParseJson(retryText) || {};
@@ -884,6 +1069,9 @@ ${cleanedText.slice(0, 14000)}`;
       error: 'Study Guide error: returned 0 study cards for this section — please retry once more!'
     }, { status: 502 });
   }
+
+  // Zero-Information-Loss safeguard: guarantee EVERY law, Republic Act, Memorandum Order & author in the source text is preserved in importantWords[]
+  normalizedCards = ensureAllSourceEntitiesCaptured(cleanedText, normalizedCards);
 
   const cs = parsed?.cheatSheet && typeof parsed.cheatSheet === 'object' ? parsed.cheatSheet : {};
   const sanitizedResult = sanitizeResultStrings({

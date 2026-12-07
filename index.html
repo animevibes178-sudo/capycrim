@@ -1272,11 +1272,24 @@
     }
 
     .micro-label {
+      display: inline-block;
       font-family: 'Quicksand', sans-serif;
       font-weight: 700;
       font-size: 0.84rem;
       color: var(--accent-dark);
       margin-right: 0.35rem;
+    }
+
+    .meaning-paragraphs {
+      margin-top: 0.32rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .meaning-para {
+      margin: 0;
+      line-height: 1.66;
     }
 
     html.dark .micro-label { color: #84C9FF; }
@@ -3044,7 +3057,15 @@
         }
         // Collapse repeated phrase loops (3+ words repeated 3+ times in a row)
         out = out.replace(/\b((?:\S+\s+){2,}\S+)(?:\s*[.,;!?-]?\s*\1){2,}/gi, '$1');
-        return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+        // Preserve intentional \n\n mini-paragraph breaks while cleaning horizontal spaces
+        return out
+          .replace(/\r\n/g, '\n')
+          .replace(/[ \t]{2,}/g, ' ')
+          .replace(/[ \t]+\n/g, '\n')
+          .replace(/\n[ \t]+/g, '\n')
+          .replace(/\n{3,}/g, '\n\n')
+          .replace(/[ \t]+([.,!?;:])/g, '$1')
+          .trim();
       }
 
       function escapeRegExp(str) {
@@ -3086,7 +3107,7 @@
         html = html.replace(skyRegex, (m) => stash('hl-sky', m));
 
         // 5. Auto-highlight core purpose / rights / exam-action phrases in Soft Warm-Amber (#FEF3C7)
-        const amberRegex = /\b((?:protects?|ensures?|guarantees?|integrates?|promotes?|requires?|aims?\s+to|focuses?\s+on|deals?\s+with|right\s+to|purpose\s+is\s+to)\s+[^.,;!?@]{6,64})/gi;
+        const amberRegex = /\b((?:protects?|ensures?|guarantees?|integrates?|promotes?|requires?|mandates?|aims?\s+to|focuses?\s+on|deals?\s+with|right\s+to|purpose\s+is\s+to)\s+[^.,;!?@]{6,64}\b)/gi;
         html = html.replace(amberRegex, (m) => stash('hl-amber', m.trim()));
 
         // 6. Restore protected <mark> spans
@@ -3098,6 +3119,25 @@
 
       function renderHighlightedText(str, extraAmberPhrase = '') {
         return renderSmartHighlights(str, extraAmberPhrase);
+      }
+
+      function renderMiniParagraphs(str) {
+        const cleaned = cleanGeneratedText(String(str ?? ''));
+        if (!cleaned) return '';
+        const rawParas = cleaned.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+        if (rawParas.length <= 1) {
+          // If a long single paragraph has 4+ sentences, auto-break cleanly into 2-sentence mini-paragraphs for effortless scanning!
+          const sents = splitSentencesSafe(cleaned);
+          if (sents.length >= 4) {
+            const grouped = [];
+            for (let i = 0; i < sents.length; i += 2) {
+              grouped.push(sents.slice(i, i + 2).join(' '));
+            }
+            return `<div class="meaning-paragraphs">${grouped.map(p => `<p class="meaning-para">${renderSmartHighlights(p)}</p>`).join('')}</div>`;
+          }
+          return `<span>${renderSmartHighlights(cleaned)}</span>`;
+        }
+        return `<div class="meaning-paragraphs">${rawParas.map(p => `<p class="meaning-para">${renderSmartHighlights(p)}</p>`).join('')}</div>`;
       }
 
       /* ==================== SAFE TERM ENTRY SPLITTER + MODULE NORMALIZER ==================== */
@@ -3229,7 +3269,251 @@
             pushEntry(term || meaning, meaning || 'Key term to remember for exams.', highlightPhrase);
           }
         }
-        return out.slice(0, 12);
+        return out.slice(0, 40);
+      }
+
+      function splitSentencesSafe(text) {
+        const s = String(text || '').replace(/\r\n/g, '\n').trim();
+        if (!s) return [];
+        const abbrevRx = /\b(?:No|Nos|Art|Sec|s|al|et|Dr|Mr|Mrs|Ms|Prof|St|Vol|p|pp|Ch|Fig|Inc|Ltd|Jr|Sr|vs|v|cf|e\.g|i\.e|R\.A|C\.M\.O|U\.S|Ph\.D|Rev|Pres|Rep|Dept|Gov|Sen|Hon)\.$/i;
+        const sentences = [];
+        let start = 0;
+
+        for (let i = 0; i < s.length; i++) {
+          const ch = s[i];
+          if (ch === '\n') {
+            const piece = s.slice(start, i).trim();
+            if (piece) sentences.push(piece);
+            start = i + 1;
+            continue;
+          }
+          if ((ch === '.' || ch === '!' || ch === '?') && (i + 1 === s.length || /\s/.test(s[i + 1]))) {
+            const prefix = s.slice(Math.max(0, i - 18), i + 1);
+            if (ch === '.' && (abbrevRx.test(prefix) || /(?:^|[\s(])[A-Z]\.$/.test(prefix))) {
+              continue;
+            }
+            const piece = s.slice(start, i + 1).trim();
+            if (piece) sentences.push(piece);
+            start = i + 1;
+          }
+        }
+        const tail = s.slice(start).trim();
+        if (tail) sentences.push(tail);
+        return sentences;
+      }
+
+      function extractPurposeHighlight(meaningText) {
+        const s = String(meaningText || '').trim();
+        if (!s) return '';
+        const m = s.match(/\b((?:integrates?|protects?|mandates?|requires?|ensures?|guarantees?|establishes?|promotes?|recognizes?|defines?|emphasizes?|highlights?|states?\s+that|provides?\s+for|aims?\s+to|focuses?\s+on|right\s+to|purpose\s+is\s+to)\s+[^.;!?]{6,78}\b)/i);
+        return m ? m[1].trim() : '';
+      }
+
+      function extractSourceEntities(cleanedText) {
+        const sentences = splitSentencesSafe(cleanedText);
+        const found = [];
+        const seen = new Set();
+
+        const addEntity = (term, sentenceText) => {
+          let cleanTerm = String(term || '').replace(/\s+/g, ' ').trim();
+          if (!/\bet\s+al\.$/i.test(cleanTerm)) {
+            cleanTerm = cleanTerm.replace(/[.,;:]+$/, '').trim();
+          }
+          const cleanMeaning = String(sentenceText || '').replace(/\s+/g, ' ').trim();
+          if (!cleanTerm || cleanTerm.length < 3) return;
+          const normKey = cleanTerm.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (!normKey || seen.has(normKey)) return;
+          for (const existing of found) {
+            const exKey = existing.term.toLowerCase().replace(/[^a-z0-9]/g, '');
+            if (exKey.includes(normKey) || (normKey.includes(exKey) && existing.meaning === cleanMeaning)) {
+              if (cleanTerm.length > existing.term.length) {
+                existing.term = cleanTerm;
+                existing.word = cleanTerm;
+              }
+              return;
+            }
+          }
+          seen.add(normKey);
+          found.push({
+            term: cleanTerm,
+            word: cleanTerm,
+            meaning: cleanMeaning,
+            highlightPhrase: extractPurposeHighlight(cleanMeaning)
+          });
+        };
+
+        const entityPatterns = [
+          /\bCHED\s+Memorandum\s+Order(?:\s+No\.?)?\s*\d+(?:,?\s*(?:Series\s+of|s\.?)\s*\d{4})?(?:\s*\([^)]{2,40}\))?/gi,
+          /\bCMO(?:\s+No\.?)?\s*\d+(?:,?\s*(?:Series\s+of|s\.?)\s*\d{4})?/gi,
+          /\bCHED\s*\(\d{4}\)/gi,
+          /\bRepublic\s+Act(?:\s+No\.?)?\s*\d+(?:\s*\([^)]{2,60}\))?/gi,
+          /\bR\.?A\.?\s*(?:No\.?\s*)?\d+(?:\s*\([^)]{2,60}\))?/gi,
+          /\b(?:Executive\s+Order|Presidential\s+Decree|Batas\s+Pambansa|Department\s+Order)(?:\s+No\.?)?\s*\d+(?:,?\s*(?:Series\s+of|s\.?)\s*\d{4})?(?:\s*\([^)]{2,50}\))?/gi,
+          /\b[A-Z][a-z]+(?:\s+(?:&|and)\s+[A-Z][a-z]+)?\s+et\s+al\.?(?:\s*\(\d{4}[a-z]?\))?/g,
+          /\b[A-Z][a-z]+(?:\s+(?:&|and)\s+[A-Z][a-z]+)\s*\(\d{4}[a-z]?\)/g,
+          /\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?\s*\((?:18|19|20)\d{2}[a-z]?\)/g
+        ];
+
+        for (const sent of sentences) {
+          if (sent.includes('→') || sent.includes('->')) {
+            for (const parsed of splitTermString(sent)) {
+              addEntity(parsed.term, parsed.meaning);
+            }
+          } else {
+            const colonMatch = sent.match(/^([A-Z][A-Za-z0-9\s.,'&/()-]{2,64}?)\s*:\s+(.{12,})$/);
+            if (colonMatch && colonMatch[1].split(/\s+/).length <= 8) {
+              addEntity(colonMatch[1], colonMatch[2]);
+            }
+          }
+          for (const rx of entityPatterns) {
+            rx.lastIndex = 0;
+            let m;
+            while ((m = rx.exec(sent)) !== null) {
+              addEntity(m[0], sent);
+            }
+          }
+        }
+        return found;
+      }
+
+      function ensureAllSourceEntitiesCaptured(cleanedText, cards) {
+        if (!cleanedText || !Array.isArray(cards) || !cards.length) return cards;
+        const sourceEntities = extractSourceEntities(cleanedText);
+        if (!sourceEntities.length) return cards;
+
+        const capturedTerms = [];
+        for (const c of cards) {
+          if (c.kind === 'concept' && Array.isArray(c.importantWords)) {
+            for (const w of c.importantWords) {
+              capturedTerms.push(`${w.term || w.word || ''} ${w.meaning || ''}`.toLowerCase());
+            }
+          } else if (c.kind === 'table' && Array.isArray(c.rows)) {
+            for (const r of c.rows) {
+              capturedTerms.push(`${r.item || ''} ${r.simpleMeaning || ''}`.toLowerCase());
+            }
+          }
+        }
+        const capturedHaystack = capturedTerms.join(' ');
+
+        const missingEntities = sourceEntities.filter((ent) => {
+          const low = ent.term.toLowerCase();
+          if (capturedHaystack.includes(low)) return false;
+          const numMatch = low.match(/\b\d{2,5}\b/);
+          if (numMatch && capturedHaystack.includes(numMatch[0]) && (
+            (low.includes('republic') && /republic|r\.?a\.?/.test(capturedHaystack)) ||
+            (low.includes('ched') && /ched|cmo/.test(capturedHaystack))
+          )) {
+            return false;
+          }
+          if (low.includes('et al')) {
+            const surname = low.split(/\s+/)[0];
+            if (surname && capturedHaystack.includes(surname)) return false;
+          }
+          return true;
+        });
+
+        if (!missingEntities.length) return cards;
+        const firstConcept = cards.find(c => c.kind === 'concept');
+        if (firstConcept) {
+          firstConcept.importantWords = Array.isArray(firstConcept.importantWords) ? firstConcept.importantWords : [];
+          for (const ent of missingEntities) firstConcept.importantWords.push(ent);
+        }
+        return cards;
+      }
+
+      // Built-in Zero-Loss Offline Fallback (used ONLY when no API key is configured)
+      // Preserves 100% of every sentence (in 2-sentence mini-paragraphs) AND every law/order/author/Term → Definition entry!
+      function buildZeroLossOfflineModule(cleanedText, userSubject, userTitle) {
+        const clean = stripCopyAllClutter(cleanedText);
+        const allSentences = splitSentencesSafe(clean);
+        const entities = extractSourceEntities(clean);
+        const subject = userSubject || (
+          /\b(?:criminolog|penolog|victimolog|felon|revised penal|crime)\b/i.test(clean) ? 'Criminology' :
+          /\b(?:republic act|ched|constitution|statute|ipra|memorandum order|law)\b/i.test(clean) ? 'Law & Philippine Studies' :
+          'General Studies'
+        );
+
+        const firstLine = clean.split('\n')[0]?.trim() || '';
+        const title = userTitle || (firstLine.length >= 4 && firstLine.length <= 72 && !/[.!?]$/.test(firstLine) ? firstLine : 'Complete Study Guide');
+
+        // Group ALL sentences into clean 2-sentence mini-paragraphs separated by \n\n (zero sentences sliced or omitted!)
+        const miniParas = [];
+        for (let i = 0; i < allSentences.length; i += 2) {
+          miniParas.push(allSentences.slice(i, i + 2).join(' '));
+        }
+        const fullSimpleMeaning = miniParas.join('\n\n') || clean;
+        const whyItMatters = allSentences[0] || `Master all key laws, terms, and details covered in ${title}.`;
+        const keywords = entities.map(e => e.term).slice(0, 6);
+
+        const memoryTrick = entities.length >= 2
+          ? `Key items to recall (${entities.length}): ${entities.map(e => e.term).join(' · ')}`
+          : '';
+
+        const mainCard = {
+          kind: 'concept',
+          type: 'concept',
+          cardTitle: title,
+          title,
+          cardType: entities.length ? 'Law & Key Concepts' : 'Complete Study Card',
+          whyItMatters,
+          simpleMeaning: fullSimpleMeaning,
+          meaning: fullSimpleMeaning,
+          memoryTrick,
+          importantWords: entities,
+          simpleExample: '',
+          example: '',
+          examKeywords: keywords.length ? keywords : [title],
+          keywords: keywords.length ? keywords : [title],
+          whoAndWhat: '',
+          examQuestion: `What key laws, authors, and details are covered in ${title}?`,
+          examAnswer: entities.length ? entities.map(e => `${e.term}: ${e.highlightPhrase || e.meaning}`).slice(0, 4).join(' | ') : whyItMatters
+        };
+
+        const flashcards = entities.length
+          ? entities.map(e => ({ front: `What is ${e.term}?`, back: e.meaning }))
+          : allSentences.slice(0, 8).map((s, idx) => ({ front: `Key point #${idx + 1} from ${title}`, back: s }));
+
+        const quiz = entities.slice(0, 5).map((ent, idx) => {
+          const distractors = entities
+            .filter((_, j) => j !== idx)
+            .map(e => e.term)
+            .slice(0, 3);
+          while (distractors.length < 3) {
+            distractors.push(`General Concept ${distractors.length + 1}`);
+          }
+          const options = [ent.term, ...distractors];
+          return {
+            question: `Which law, order, or author matches this detail: "${ent.highlightPhrase || ent.meaning.slice(0, 120)}"?`,
+            options,
+            correctIndex: 0,
+            explanation: ent.meaning,
+            fromKnowledgeCheck: false
+          };
+        });
+
+        const lawsFormulas = entities
+          .filter(e => /\b(?:act|order|ched|cmo|ipra|r\.?a\.?|decree|article|section)\b/i.test(e.term))
+          .map(e => ({ item: e.term, meaning: e.meaning }));
+        const scholars = entities
+          .filter(e => /\bet\s+al\b|\(\d{4}\)/i.test(e.term) && !/\b(?:ched|ipra|act|order)\b/i.test(e.term))
+          .map(e => ({ who: e.term, what: e.meaning }));
+        const keyTerms = entities.map(e => ({ term: e.term, answer: e.meaning }));
+
+        return normalizeModule({
+          id: generateId(),
+          subject,
+          title,
+          overallSummary: whyItMatters,
+          cheatSheet: { scholars, lawsFormulas, enumerations: [], keyTerms },
+          cards: [mainCard],
+          flashcards,
+          quiz,
+          knowledgeCheckCount: 0,
+          originalText: clean,
+          completedCards: [],
+          comfy: false,
+          createdAt: Date.now()
+        });
       }
 
       function normalizeImportantWordsList(rawWords) {
@@ -3545,12 +3829,13 @@
 
         if (action === 'simplify') {
           const cleaned = cleanPasteBox(payloadObj.rawText);
-          const systemInstruction = `You are a clear, friendly study guide writer for ANY academic subject.
+          const systemInstruction = `You are a zero-loss, friendly study guide writer for ANY academic subject.
+ZERO INFORMATION LOSS RULE: DO NOT summarize, skip, or omit ANY term, Republic Act, Memorandum Order, author, date, or detail from the pasted text. Include EVERY SINGLE ONE of them.
 Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zero nicknames or emoji chains inside cards.
 1. Auto-detect subjectName & lessonTitle unless specified.
 2. cheatSheet: scholars[] (who, what), lawsFormulas[] (item, meaning), enumerations[] (title, items[]), keyTerms[] (term, answer).
-3. cards[]: kind="concept" (cardTitle, cardType, whyItMatters (1 crisp takeaway sentence), simpleMeaning (2–3 short sentences wrapping laws/terms/years in **...** and core purpose/rights in ==...==), memoryTrick (1 short line), importantWords[{term, meaning, highlightPhrase}], simpleExample starting with "For example: ...", examQuestion, examAnswer, examKeywords[], whoAndWhat) AND kind="table" for ANY list of 2+ items (cardTitle, cardType="Comparison Table", whyItMatters, memoryAcronym for 3-6 items, memoryTrick, rows[{item, simpleMeaning, everydayExample, examKeyword}]).
-4. flashcards[] (4-8 plain-English cards) and quiz[] (3-6 MCQs; extract and solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true, never putting raw MCQ options into cards[]).`;
+3. cards[]: kind="concept" (cardTitle, cardType, whyItMatters (1 crisp takeaway sentence), simpleMeaning (cover ALL topics/laws in short 2-sentence mini-paragraphs separated by \\n\\n, wrapping laws/orders/authors/years in **...** and core purpose/rights in ==...==), memoryTrick (1 short line), importantWords[{term, meaning, highlightPhrase}] containing EVERY SINGLE law, order, author, or key term in the text with complete factual meanings—never just 1!, simpleExample starting with "For example: ...", examQuestion, examAnswer, examKeywords[], whoAndWhat) AND kind="table" for ANY list of 2+ items (cardTitle, cardType="Comparison Table", whyItMatters, memoryAcronym for 3-6 items, memoryTrick, rows[{item, simpleMeaning, everydayExample, examKeyword}]).
+4. flashcards[] (4-10 plain-English cards) and quiz[] (3-8 MCQs; extract and solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true, never putting raw MCQ options into cards[]).`;
 
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 25000);
@@ -4195,7 +4480,7 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
 
             <div class="micro-line">
               <span class="micro-label">💬 Simple Meaning:</span>
-              <span>${renderSmartHighlights(meaningText)}</span>
+              ${renderMiniParagraphs(meaningText)}
             </div>
 
             ${detailGridHtml}
@@ -5862,6 +6147,9 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
             throw new Error('Could not build cards from that paste—please tap Make It Simple ✨ once more!');
           }
 
+          // Zero-Information-Loss safeguard: guarantee EVERY law, order & author from source text is in importantWords[]
+          newMod.cards = ensureAllSourceEntitiesCaptured(cleanedOriginal, newMod.cards);
+
           state.modules.unshift(newMod);
           state.moduleUi[newMod.id] = {
             focusMode: false,
@@ -5894,11 +6182,42 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
           }
         } catch (err) {
           if (err.errorCode === 'NO_API_KEY') {
-            showToast('⚙️ Open Study Preferences to add a backup access key!');
-            closeModal(els.pasteModal);
-            els.apiKeyInput.value = getBackupApiKey();
-            updateAiIndicators();
-            openModal(els.aiModal);
+            // Zero-loss built-in fallback: preserve 100% of every sentence, law, order, author, and Term → Definition!
+            const offlineMod = buildZeroLossOfflineModule(cleanedOriginal, userSubject, userTitle);
+            if (offlineMod && offlineMod.cards.length > 0) {
+              state.modules.unshift(offlineMod);
+              state.moduleUi[offlineMod.id] = {
+                focusMode: false,
+                cardIndex: 0,
+                cheatOpen: true
+              };
+              saveModules();
+              awardTreats(1);
+
+              els.titleInput.value = '';
+              els.subjectInput.value = '';
+              els.rawTextInput.value = '';
+              els.fileUploadStatus.style.display = 'none';
+              els.fileUploadStatus.textContent = '';
+              updateWordCountUI();
+              state.selectedSubject = 'All';
+              state.searchQuery = '';
+              els.searchInput.value = '';
+              els.clearSearchBtn.style.display = 'none';
+              state.activeTab = 'notes';
+
+              closeModal(els.pasteModal);
+              renderAll(true);
+              spawnFloatingHearts(els.openPasteBtn);
+              const extractedCount = (offlineMod.cards[0]?.importantWords || []).length;
+              showToast(`✨ Study card built with 100% of your notes (${extractedCount} key items preserved)! 💙`);
+            } else {
+              showToast('⚙️ Open Study Preferences to add a backup access key!');
+              closeModal(els.pasteModal);
+              els.apiKeyInput.value = getBackupApiKey();
+              updateAiIndicators();
+              openModal(els.aiModal);
+            }
           } else {
             showToast(`🦫 ${err.message || 'Could not build your study guide right now — please check your connection and try again!'}`);
           }
