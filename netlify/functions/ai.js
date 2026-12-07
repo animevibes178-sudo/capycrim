@@ -376,23 +376,138 @@ function flattenCardCandidates(raw) {
   return out;
 }
 
+function findLastSentenceSplit(betweenText) {
+  const abbrevRx = /\b(?:No|Nos|Art|Sec|s|al|et|Dr|Mr|Mrs|Ms|Prof|St|Vol|p|pp|Ch|Fig|Inc|Ltd|Jr|Sr|vs|v|cf|e\.g|i\.e|R\.A|C\.M\.O|U\.S|Ph\.D)\.$/i;
+  let bestIdx = -1;
+  for (let i = 0; i < betweenText.length; i++) {
+    const ch = betweenText[i];
+    if (ch === '\n') {
+      bestIdx = i + 1;
+      continue;
+    }
+    if ((ch === '.' || ch === ';' || ch === '!' || ch === '?') && i + 1 < betweenText.length && /\s/.test(betweenText[i + 1])) {
+      const prefix = betweenText.slice(Math.max(0, i - 16), i + 1);
+      if (ch === '.' && (abbrevRx.test(prefix) || /(?:^|[\s(])[A-Z]\.$/.test(prefix))) {
+        continue;
+      }
+      bestIdx = i + 1;
+    }
+  }
+  return bestIdx;
+}
+
+function splitTermString(rawStr) {
+  const text = String(rawStr || '').trim();
+  if (!text) return [];
+
+  const normalized = text.replace(/\s*-->?\s*/g, ' → ').replace(/\s*→\s*/g, ' → ');
+
+  if (normalized.includes('→')) {
+    const parts = normalized.split(' → ');
+    if (parts.length >= 2) {
+      const entries = [];
+      let currentTerm = parts[0].replace(/^[•●◦▪\-*]\s*/, '').trim();
+
+      for (let i = 1; i < parts.length; i++) {
+        const seg = parts[i];
+        let currentMeaning = '';
+        let nextTerm = '';
+
+        if (i === parts.length - 1) {
+          currentMeaning = seg.trim();
+        } else {
+          const splitAt = findLastSentenceSplit(seg);
+          if (splitAt !== -1) {
+            currentMeaning = seg.slice(0, splitAt).trim();
+            nextTerm = seg.slice(splitAt).replace(/^[•●◦▪\-*]\s*/, '').trim();
+          } else {
+            const m = seg.match(/^([\s\S]+?)\s+([A-Z][A-Za-z0-9\s.,'&/()-]{1,65})$/);
+            if (m) {
+              currentMeaning = m[1].trim();
+              nextTerm = m[2].trim();
+            } else {
+              currentMeaning = seg.trim();
+              nextTerm = '';
+            }
+          }
+        }
+
+        const cleanTerm = currentTerm.replace(/^\*\*|\*\*$/g, '').trim();
+        if (cleanTerm) {
+          entries.push({
+            term: cleanTerm,
+            word: cleanTerm,
+            meaning: currentMeaning || 'Key term to remember for exams.',
+            highlightPhrase: ''
+          });
+        }
+        currentTerm = nextTerm;
+      }
+      return entries;
+    }
+  }
+
+  const entries = [];
+  for (const seg of normalized.split(/\r?\n+/)) {
+    const cleanSeg = seg.replace(/^[•●◦▪\-*]\s*/, '').trim();
+    if (!cleanSeg) continue;
+    const match = cleanSeg.match(/^([A-Za-z0-9\s.,'&/()-]{2,80}?)\s*(?::|—|–|\s-\s)\s+(.+)$/);
+    const term = (match ? match[1] : cleanSeg).replace(/^\*\*|\*\*$/g, '').trim();
+    const meaning = (match ? match[2] : 'Key term to remember for exams.').trim();
+    if (!term) continue;
+    entries.push({ term, word: term, meaning, highlightPhrase: '' });
+  }
+  return entries;
+}
+
+function splitTermEntries(raw) {
+  if (!raw) return [];
+  const items = Array.isArray(raw) ? raw : [raw];
+  const out = [];
+  const seen = new Set();
+
+  const pushEntry = (term, meaning, highlightPhrase = '') => {
+    const cleanTerm = String(term || '').replace(/^\*\*|\*\*$/g, '').trim();
+    const cleanMeaning = String(meaning || '').trim();
+    const cleanHl = String(highlightPhrase || '').trim();
+    if (!cleanTerm) return;
+    const key = cleanTerm.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({
+      term: cleanTerm,
+      word: cleanTerm,
+      meaning: cleanMeaning || 'Key term to remember for exams.',
+      highlightPhrase: cleanHl
+    });
+  };
+
+  for (const item of items) {
+    if (typeof item === 'string') {
+      for (const parsed of splitTermString(item)) {
+        pushEntry(parsed.term, parsed.meaning, parsed.highlightPhrase);
+      }
+    } else if (item && typeof item === 'object') {
+      const term = String(item.term || item.word || item.name || item.keyword || '').trim();
+      const meaning = String(item.meaning || item.simpleMeaning || item.definition || item.answer || '').trim();
+      const highlightPhrase = String(item.highlightPhrase || item.highlight || '').trim();
+      if (!term && !meaning) continue;
+      // If meaning itself accidentally contains extra merged "Term → Definition" entries, split them cleanly!
+      if (meaning && /(?:\r?\n+|(?<=[.;!?])\s+)[A-Z0-9][A-Za-z0-9\s.,'&/()-]{1,88}?\s*(?:→|->)\s*/.test(meaning)) {
+        const combined = splitTermString(`${term} → ${meaning}`);
+        if (combined.length) {
+          combined.forEach((entry, idx) => pushEntry(entry.term, entry.meaning, idx === 0 ? highlightPhrase : ''));
+          continue;
+        }
+      }
+      pushEntry(term || meaning, meaning || 'Key term to remember for exams.', highlightPhrase);
+    }
+  }
+  return out.slice(0, 12);
+}
+
 function normalizeImportantWords(rawWords) {
-  if (!Array.isArray(rawWords)) return [];
-  return rawWords.map((w) => {
-    if (typeof w === 'string') {
-      const parts = w.split(/\s*(?:[:=—–-]|→)\s*/);
-      const word = (parts[0] || '').trim();
-      const meaning = parts.slice(1).join(' — ').trim();
-      return word ? { word, meaning: meaning || 'Key term to remember for exams.' } : null;
-    }
-    if (w && typeof w === 'object') {
-      const word = String(w.word || w.term || w.name || w.keyword || '').trim();
-      const meaning = String(w.meaning || w.simpleMeaning || w.definition || w.answer || '').trim();
-      if (!word) return null;
-      return { word, meaning: meaning || 'Key term to remember for exams.' };
-    }
-    return null;
-  }).filter(Boolean).slice(0, 6);
+  return splitTermEntries(rawWords);
 }
 
 function normalizeAiCard(c, idx) {
@@ -401,6 +516,8 @@ function normalizeAiCard(c, idx) {
   const rawRows = Array.isArray(c.rows) ? c.rows : (Array.isArray(c.tableRows) ? c.tableRows : []);
   const rawType = String(c.type || c.kind || '').toLowerCase().trim();
   const isTable = rawType === 'table' || rawRows.length > 0;
+  const whyItMatters = String(c.whyItMatters || c.mainTakeaway || '').trim();
+  const memoryTrick = String(c.memoryTrick || c.memoryAcronym || c.acronym || '').trim();
 
   if (isTable) {
     const rows = rawRows.map((r) => {
@@ -421,15 +538,17 @@ function normalizeAiCard(c, idx) {
     if (rows.length === 0) return null;
 
     const title = String(c.title || c.cardTitle || c.tableTitle || c.heading || `Comparison Table ${idx + 1}`).trim();
-    const acronym = String(c.acronym || c.memoryAcronym || '').trim();
+    const acronym = String(c.acronym || c.memoryAcronym || memoryTrick || '').trim();
     return {
       kind: 'table',
       type: 'table',
       cardTitle: title,
       title,
       cardType: 'Comparison Table',
+      whyItMatters,
       memoryAcronym: acronym,
       acronym,
+      memoryTrick: memoryTrick || acronym,
       rows
     };
   }
@@ -458,8 +577,10 @@ function normalizeAiCard(c, idx) {
     cardTitle: finalTitle,
     title: finalTitle,
     cardType: String(c.cardType || 'Concept').trim(),
+    whyItMatters,
     simpleMeaning: finalMeaning,
     meaning: finalMeaning,
+    memoryTrick,
     importantWords,
     simpleExample: example,
     example,
@@ -499,7 +620,9 @@ NEVER dump raw pasted textbook paragraphs or stiff academic wording onto cards!
 CRITICAL RULES:
 1. AUTO-IGNORE "COPY ALL" CLUTTER: First identify the main academic lesson/topic in the pasted text. Completely ignore and exclude any unrelated webpage menus, dashboard labels, LMS navigation words (Home, Dashboard, Modules, Assignments, Announcements, Syllabus, Grades, Next, Previous, Submit, Log out, Page numbers, Copyright footers), or stray off-topic text from Ctrl+A / "Select All" pastes.
 2. SOURCE-ONLY ACCURACY: Use ONLY facts, authors, dates, definitions, laws, formulas, and concepts explicitly written in the user's module text. NEVER invent or pull in outside historical claims, dates, or definitions not in the text.
-3. FRIENDLY + CONCISE + HIGHLIGHT-READY: Explain each concept in a warm, friendly, student-clear tone (2–3 crisp sentences max per card so generation stays fast and scannable). Wrap the most important terms, names, dates, and core meanings in **double asterisks** (e.g. **Criminology**, **Walsh (2012)**, **applied science**) so the UI highlights them visually.
+3. FRIENDLY + CONCISE + COLOR-CODED HIGHLIGHTS: Explain each concept in a warm, clear student tone (2–3 crisp sentences max per card so generation finishes fast). Use two highlight markers:
+   - Wrap Laws, Republic Acts, CHED Orders, Years, Scholars, & Core Legal Terms in **double asterisks** (e.g. **Republic Act No. 10908**, **CHED (2019)**, **Walsh (2012)**) → rendered in Soft Sky-Blue.
+   - Wrap Core Purpose, Rights, & Key Exam Takeaways in ==double equals== (e.g. ==protects indigenous peoples' rights==, ==integrates Moro and IP history==) → rendered in Soft Warm-Amber.
 4. ZERO PEP-TALK OR EMOJI LOOPS IN CARDS: NEVER include nicknames ("Babyyy"), cheerleading sentences ("You've got this", "Let's ace this"), or emoji chains inside card definitions, important words, tables, flashcards, or quiz explanations. Keep study content crisp and focused.
 5. FULL LESSON COVERAGE: Cover every real lesson heading, etymology/root word, scholar/author + year, definition, and every item inside 2+ item lists (putting any list of 2+ items into a Comparison Table kind="table" with every row included). NEVER return an empty cards[] array.
 
@@ -514,11 +637,13 @@ Formatting Rules:
    - keyTerms[]: Key terms from the text with crisp 1-line plain-English meanings.
 5. cards[] — ordered top-to-bottom covering all real lesson content:
    - kind="concept":
-     * cardTitle: clear natural title (e.g. "Latin Root: Crimen & Logia", "Sutherland & Cressey (1934)")
+     * cardTitle: clear natural title (e.g. "Latin Root: Crimen & Logia", "Republic Act No. 10908")
      * cardType: "Definition", "Etymology", "Who & What", "Law / Rule", "Formula", or "Concept"
-     * simpleMeaning: 2–3 crisp, friendly sentences in plain English using **double asterisks** around key terms, names, and core meanings.
-     * importantWords: 2–4 key terms from this concept defined simply [{ word, meaning }] (wrap core meaning phrases in **double asterisks**).
-     * simpleExample: ONE short concrete real-life example starting with "For example: ..." with key concept highlighted in **double asterisks**.
+     * whyItMatters: 1 bold, crystal-clear sentence summarizing the main takeaway and why it matters for exams (using **...** and ==...== markers).
+     * simpleMeaning: 2–3 crisp, friendly sentences in plain English using **...** for laws/terms/years and ==...== for purpose/rights/exam takeaways.
+     * memoryTrick: 1 short, easy-to-remember memory cue or line (e.g., "10908 = History Integrate").
+     * importantWords: array of 2–5 separate clean objects [{ term, meaning, highlightPhrase }] — NEVER merge two terms into one entry! Each meaning is 1 short plain-English line and highlightPhrase is the exact short core action/purpose phrase inside meaning to highlight in warm amber.
+     * simpleExample: ONE short concrete real-life example starting with "For example: ..." using **...** and ==...== markers.
      * examQuestion: crisp likely exam question
      * examAnswer: direct 1-line exam answer using ONLY source facts
      * examKeywords: 2–4 trigger words/names/years from the text
@@ -526,8 +651,10 @@ Formatting Rules:
    - kind="table" for ANY list of 2+ related items:
      * cardTitle: clean group title keeping exact count/heading (e.g. "4 Natures of Criminology", "3 Views of Crime")
      * cardType: "Comparison Table"
+     * whyItMatters: 1 crisp sentence explaining what this grouped list covers and why it's tested.
      * memoryAcronym: short acronym for 3–6 items (e.g. "A-S-D-N: Applied · Social · Dynamic · Nationalistic"), else ""
-     * rows[]: EVERY item in the list with { item, simpleMeaning (1 crisp sentence with **highlights**), everydayExample ("For example: ..."), examKeyword (1–4 words) }
+     * memoryTrick: 1 short memory cue for recalling the list, else ""
+     * rows[]: EVERY item in the list with { item, simpleMeaning (1 crisp sentence with **...** / ==...== highlights), everydayExample ("For example: ..."), examKeyword (1–4 words) }
 6. flashcards[]: 4 to 8 crisp study flashcards using ONLY facts from the text.
 7. quiz[]: 3 to 6 multiple-choice questions (4 distinct options, 0-based correctIndex, crisp 1-line explanation with zero pep-talk/emojis, fromKnowledgeCheck boolean). Solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true and strip raw A/B/C/D options from cards[].`;
 
@@ -609,16 +736,19 @@ ${cleanedText.slice(0, 16000)}`;
             kind: { type: 'STRING', enum: ['concept', 'table'] },
             cardTitle: { type: 'STRING' },
             cardType: { type: 'STRING' },
+            whyItMatters: { type: 'STRING' },
             simpleMeaning: { type: 'STRING' },
+            memoryTrick: { type: 'STRING' },
             importantWords: {
               type: 'ARRAY',
               items: {
                 type: 'OBJECT',
                 properties: {
-                  word: { type: 'STRING' },
-                  meaning: { type: 'STRING' }
+                  term: { type: 'STRING' },
+                  meaning: { type: 'STRING' },
+                  highlightPhrase: { type: 'STRING' }
                 },
-                required: ['word', 'meaning']
+                required: ['term', 'meaning']
               }
             },
             simpleExample: { type: 'STRING' },
@@ -682,7 +812,7 @@ ${cleanedText.slice(0, 16000)}`;
       generationConfig: {
         responseMimeType: 'application/json',
         temperature: 0.25,
-        maxOutputTokens: 3200,
+        maxOutputTokens: 3600,
         responseSchema
       }
     });
@@ -692,7 +822,7 @@ ${cleanedText.slice(0, 16000)}`;
 
   // Automatic 1-time simplified retry if the model ever returns 0 cards (or when simplifiedRetry is requested)
   if (normalizedCards.length === 0) {
-    const retryPrompt = `Turn EVERY real lesson heading, definition, scholar, and list in the source notes below into JSON study cards inside "cards". Ignore webpage menus/navigation clutter. Use ONLY facts from the notes. Wrap key terms in **double asterisks**. Zero nicknames or emoji chains.
+    const retryPrompt = `Turn EVERY real lesson heading, definition, scholar, and list in the source notes below into JSON study cards inside "cards". Ignore webpage menus/navigation clutter. Use ONLY facts from the notes. Wrap laws/terms/years in **double asterisks** and core purpose/rights in ==double equals==. Zero nicknames or emoji chains.
 Return ONLY valid JSON with:
 {
   "subjectName": "${preferredSubject || 'General Studies'}",
@@ -704,8 +834,10 @@ Return ONLY valid JSON with:
       "kind": "concept",
       "cardTitle": "Topic Title",
       "cardType": "Concept",
-      "simpleMeaning": "2 concise sentences with **key terms** highlighted",
-      "importantWords": [{ "word": "Term", "meaning": "Clear **core meaning**" }],
+      "whyItMatters": "1 crisp takeaway sentence explaining why this matters.",
+      "simpleMeaning": "2 concise sentences with **key terms** and ==core purpose== highlighted.",
+      "memoryTrick": "1 short easy memory cue.",
+      "importantWords": [{ "term": "Term", "meaning": "Clear short meaning", "highlightPhrase": "core action phrase" }],
       "simpleExample": "For example: concrete real-life scenario",
       "examQuestion": "What is ...?",
       "examAnswer": "Direct 1-line source-only answer",
@@ -716,8 +848,10 @@ Return ONLY valid JSON with:
       "kind": "table",
       "cardTitle": "List Title",
       "cardType": "Comparison Table",
+      "whyItMatters": "1 crisp takeaway sentence.",
       "memoryAcronym": "",
-      "rows": [{ "item": "Item 1", "simpleMeaning": "Simple **meaning**", "everydayExample": "For example: ...", "examKeyword": "Keyword" }]
+      "memoryTrick": "",
+      "rows": [{ "item": "Item 1", "simpleMeaning": "Simple ==meaning==", "everydayExample": "For example: ...", "examKeyword": "Keyword" }]
     }
   ],
   "flashcards": [{ "front": "Question?", "back": "Answer" }],
@@ -728,12 +862,12 @@ SOURCE NOTES:
 ${cleanedText.slice(0, 14000)}`;
 
     const retryText = await callGeminiWithFallback(backupKey, {
-      systemInstruction: 'You are a concise study guide writer. Use ONLY source facts, ignore webpage clutter, wrap key terms in **double asterisks**, and never include nicknames or emoji chains.',
+      systemInstruction: 'You are a concise study guide writer. Use ONLY source facts, ignore webpage clutter, wrap laws/terms in **double asterisks** and core purpose/rights in ==double equals==, and never include nicknames or emoji chains.',
       contents: [{ role: 'user', parts: [{ text: retryPrompt }] }],
       generationConfig: {
         responseMimeType: 'application/json',
         temperature: 0.25,
-        maxOutputTokens: 3200
+        maxOutputTokens: 3600
       }
     });
     const retryParsed = safeParseJson(retryText) || {};

@@ -81,14 +81,18 @@
     }
 
     html {
-      font-size: 18px;
+      font-size: 16px;
       scroll-behavior: smooth;
       -webkit-tap-highlight-color: transparent;
       overflow-x: hidden;
     }
 
     html.big-text {
-      font-size: 20.5px;
+      font-size: 18px;
+    }
+
+    @media (min-width: 768px) {
+      html.big-text { font-size: 19.5px; }
     }
 
     * { box-sizing: border-box; }
@@ -101,7 +105,8 @@
         radial-gradient(circle at 12% 8%, rgba(59, 158, 255, 0.11) 0%, transparent 34%),
         radial-gradient(circle at 88% 14%, rgba(59, 158, 255, 0.09) 0%, transparent 30%);
       color: var(--text);
-      line-height: 1.65;
+      font-size: 1rem;
+      line-height: 1.6;
       min-height: 100vh;
       transition: background-color var(--transition), color var(--transition);
       overflow-x: hidden;
@@ -1047,16 +1052,16 @@
     }
 
     .concept-title {
-      font-size: 1.25rem;
+      font-size: 1.2rem;
       font-weight: 800;
-      line-height: 1.35;
+      line-height: 1.32;
       color: var(--text);
       overflow-wrap: anywhere;
       word-break: break-word;
     }
 
     @media (min-width: 640px) {
-      .concept-title { font-size: 1.45rem; }
+      .concept-title { font-size: 1.28rem; }
     }
 
     .concept-actions { display: flex; align-items: center; gap: 0.42rem; flex-wrap: wrap; }
@@ -1134,59 +1139,131 @@
       border-color: var(--border-strong);
     }
 
+    /* 🎯 Main Takeaway (Why This Matters) Top Banner */
+    .takeaway-banner {
+      background: rgba(224, 242, 254, 0.82);
+      border-left: 4px solid #0EA5E9;
+      border-radius: 12px;
+      padding: 0.875rem;
+      margin-bottom: 0.85rem;
+      font-size: 0.98rem;
+      font-weight: 700;
+      line-height: 1.6;
+      color: #082F49;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    html.dark .takeaway-banner {
+      background: rgba(14, 165, 233, 0.16);
+      border-left-color: #38BDF8;
+      color: #E0F2FE;
+    }
+
+    .takeaway-label {
+      display: block;
+      font-family: 'Quicksand', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0369A1;
+      margin-bottom: 0.22rem;
+    }
+
+    html.dark .takeaway-label { color: #7DD3FC; }
+
+    .micro-line.memory-line {
+      background: linear-gradient(135deg, rgba(254, 243, 199, 0.55), rgba(224, 242, 254, 0.45));
+      border-color: #FDE68A;
+    }
+
+    html.dark .micro-line.memory-line {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.14), rgba(56, 189, 248, 0.14));
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
     .important-words-list {
       list-style: none;
-      margin: 0.35rem 0 0;
+      margin: 0.55rem 0 0;
       padding: 0;
       display: flex;
       flex-direction: column;
-      gap: 0.32rem;
+      gap: 0.75rem;
     }
 
     .important-words-list li {
-      font-size: 0.9rem;
-      line-height: 1.5;
-      padding-left: 0.15rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid #E0F2FE;
+      font-size: 0.96rem;
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    html.dark .important-words-list li {
+      border-bottom-color: rgba(125, 211, 252, 0.18);
+    }
+
+    .important-words-list li:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
     }
 
     .important-word-term {
       display: inline-block;
-      background: linear-gradient(135deg, #E0F2FE, #FEF3C7);
-      border: 1px solid #93C5FD;
-      color: #0C2A4D;
+      background: #E0F2FE;
+      color: #082F49;
       font-weight: 800;
-      padding: 0.05rem 0.48rem;
-      border-radius: 7px;
-      margin-right: 0.25rem;
+      font-size: 0.92rem;
+      padding: 0.16rem 0.625rem;
+      border-radius: 8px;
+      margin-bottom: 0.28rem;
+      line-height: 1.35;
     }
 
     html.dark .important-word-term {
-      background: linear-gradient(135deg, rgba(59, 158, 255, 0.28), rgba(251, 191, 36, 0.2));
-      border-color: rgba(125, 211, 252, 0.45);
+      background: rgba(56, 189, 248, 0.24);
       color: #E0F2FE;
     }
 
-    .iw-arrow {
-      color: var(--accent-dark);
-      font-weight: 800;
-      margin: 0 0.24rem 0 0.05rem;
+    .important-word-meaning {
+      display: block;
+      color: #1E293B;
+      line-height: 1.62;
     }
 
-    html.dark .iw-arrow { color: #7DD3FC; }
+    html.dark .important-word-meaning { color: #E2EEF9; }
 
-    .hl-term {
-      background: linear-gradient(180deg, rgba(254, 240, 138, 0.52) 0%, rgba(186, 230, 253, 0.72) 100%);
-      color: #0C2A4D;
+    /* Dual-Color Smart Marker Highlights */
+    .hl-sky, .hl-term {
+      background: #E0F2FE;
+      color: #082F49;
       font-weight: 800;
-      padding: 0.03rem 0.34rem;
+      padding: 0.04rem 0.34rem;
       border-radius: 6px;
       box-decoration-break: clone;
       -webkit-box-decoration-break: clone;
     }
 
-    html.dark .hl-term {
-      background: linear-gradient(180deg, rgba(250, 204, 21, 0.24) 0%, rgba(56, 189, 248, 0.32) 100%);
+    html.dark .hl-sky, html.dark .hl-term {
+      background: rgba(56, 189, 248, 0.28);
       color: #F0F9FF;
+    }
+
+    .hl-amber {
+      background: #FEF3C7;
+      color: #78350F;
+      font-weight: 700;
+      padding: 0.04rem 0.34rem;
+      border-radius: 6px;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+
+    html.dark .hl-amber {
+      background: rgba(251, 191, 36, 0.24);
+      color: #FEF3C7;
     }
 
     .micro-line.exam-line {
@@ -2084,10 +2161,46 @@
     .coverage-gen-btn:disabled { opacity: 0.65; cursor: wait; }
 
     @media (max-width: 640px) {
+      .container { padding: 1rem 0.75rem 4rem; }
       .form-grid-2, .match-columns { grid-template-columns: 1fr; }
       .quote-banner .btn { width: 100%; min-height: 44px; }
-      .lesson-card { padding: 1rem 0.9rem; }
-      .concept-card { padding: 0.95rem 0.88rem; }
+      /* Eliminate nested box clutter & double vertical borders on mobile so text fits 7-9 words/line */
+      .lesson-card {
+        padding: 0;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+        border-radius: 0;
+      }
+      .lesson-top {
+        background: var(--card);
+        border: 1.5px solid var(--border);
+        border-radius: 18px;
+        padding: 0.9rem 1rem;
+      }
+      .concept-card {
+        padding: 1rem;
+        background: var(--card);
+        border: 1.5px solid var(--border-strong);
+        border-radius: 18px;
+      }
+      .concept-card .micro-line {
+        border: none;
+        background: var(--card-tint);
+        padding: 0.85rem 0.9rem;
+        border-radius: 12px;
+      }
+      .concept-card .micro-line.example-line {
+        border-left: 3.5px solid var(--accent);
+        border-radius: 6px 12px 12px 6px;
+      }
+      .concept-card .micro-line.exam-line {
+        background: linear-gradient(135deg, var(--exam-bg), var(--accent-softer));
+        border: 1px solid var(--exam-border);
+      }
+      .concept-card .micro-line.memory-line {
+        border: 1px solid #FDE68A;
+      }
       .lesson-footer { flex-direction: column; align-items: stretch; gap: 0.55rem; }
       .lesson-footer-right { display: flex; flex-direction: column; gap: 0.45rem; width: 100%; }
       .lesson-footer .peek-toggle,
@@ -2097,7 +2210,7 @@
       .focus-nav { flex-direction: column; gap: 0.5rem; }
       .paste-toolbar { flex-direction: column; }
       .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
-      .comp-table { min-width: 520px; font-size: 0.88rem; }
+      .comp-table { min-width: 500px; font-size: 0.9rem; }
     }
   </style>
 </head>
@@ -2934,32 +3047,206 @@
         return out.replace(/\s{2,}/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
       }
 
-      function renderHighlightedText(str) {
-        const cleaned = cleanGeneratedText(String(str ?? ''));
-        const safe = escapeHTML(cleaned);
-        return safe
-          .replace(/\*\*([^*]+?)\*\*/g, '<mark class="hl-term">$1</mark>')
-          .replace(/\*\*/g, '');
+      function escapeRegExp(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       }
 
-      /* ==================== MODULE & CARD NORMALIZER (ALL RESPONSE SHAPES + V1/V2/V3 COMPATIBILITY) ==================== */
+      // Safely inject ONLY our controlled <mark class="hl-sky|hl-amber"> spans into already-HTML-escaped text
+      function renderSmartHighlights(str, extraAmberPhrase = '') {
+        const cleaned = cleanGeneratedText(String(str ?? ''));
+        if (!cleaned) return '';
+
+        // 1. Escape ALL user/AI HTML first so XSS or broken tags can NEVER happen
+        let html = escapeHTML(cleaned);
+
+        // 2. Replace explicit AI markers (**sky-blue** and ==warm-amber==) using protected tokens
+        const tokens = [];
+        const stash = (cls, inner) => {
+          const id = `@@HL${tokens.length}@@`;
+          tokens.push(`<mark class="${cls}">${inner}</mark>`);
+          return id;
+        };
+
+        html = html.replace(/==([^=]+?)==/g, (_, inner) => stash('hl-amber', inner.trim()));
+        html = html.replace(/\*\*([^*]+?)\*\*/g, (_, inner) => stash('hl-sky', inner.trim()));
+        html = html.replace(/\*\*|==/g, '');
+
+        // 3. Apply explicit warm-amber highlightPhrase if provided (e.g., from importantWords)
+        const cleanAmber = cleanGeneratedText(String(extraAmberPhrase || '')).replace(/\*\*|==/g, '').trim();
+        if (cleanAmber.length >= 3) {
+          const safeAmber = escapeHTML(cleanAmber);
+          const rxAmber = new RegExp(`(${escapeRegExp(safeAmber)})`, 'i');
+          if (!html.includes(`>${safeAmber}<`)) {
+            html = html.replace(rxAmber, (_, m) => stash('hl-amber', m));
+          }
+        }
+
+        // 4. Auto-highlight Laws, Republic Acts, CHED Orders, Articles/Sections & Years in Soft Sky-Blue (#E0F2FE)
+        const skyRegex = /\b(?:Republic Act(?:\s+No\.?)?\s*\d+(?:\s*\([^)]+\))?|R\.?A\.?\s*(?:No\.?\s*)?\d+|CHED(?:\s+Memorandum\s+Order|\s+Order|\s+Memo)?(?:\s+No\.?\s*\d+(?:,\s*s\.\s*\d{4})?)?(?:\s*\(\d{4}\))?|CMO\s+No\.?\s*\d+(?:,\s*s\.\s*\d{4})?|Article\s+[IVXLCDM\d]+(?:,?\s*Section\s+\d+)?|Section\s+\d+(?:\([a-z0-9]+\))?|(?:18|19|20)\d{2})\b/gi;
+        html = html.replace(skyRegex, (m) => stash('hl-sky', m));
+
+        // 5. Auto-highlight core purpose / rights / exam-action phrases in Soft Warm-Amber (#FEF3C7)
+        const amberRegex = /\b((?:protects?|ensures?|guarantees?|integrates?|promotes?|requires?|aims?\s+to|focuses?\s+on|deals?\s+with|right\s+to|purpose\s+is\s+to)\s+[^.,;!?@]{6,64})/gi;
+        html = html.replace(amberRegex, (m) => stash('hl-amber', m.trim()));
+
+        // 6. Restore protected <mark> spans
+        for (let i = tokens.length - 1; i >= 0; i--) {
+          html = html.replace(`@@HL${i}@@`, tokens[i]);
+        }
+        return html;
+      }
+
+      function renderHighlightedText(str, extraAmberPhrase = '') {
+        return renderSmartHighlights(str, extraAmberPhrase);
+      }
+
+      /* ==================== SAFE TERM ENTRY SPLITTER + MODULE NORMALIZER ==================== */
+      function findLastSentenceSplit(betweenText) {
+        const abbrevRx = /\b(?:No|Nos|Art|Sec|s|al|et|Dr|Mr|Mrs|Ms|Prof|St|Vol|p|pp|Ch|Fig|Inc|Ltd|Jr|Sr|vs|v|cf|e\.g|i\.e|R\.A|C\.M\.O|U\.S|Ph\.D)\.$/i;
+        let bestIdx = -1;
+        for (let i = 0; i < betweenText.length; i++) {
+          const ch = betweenText[i];
+          if (ch === '\n') {
+            bestIdx = i + 1;
+            continue;
+          }
+          if ((ch === '.' || ch === ';' || ch === '!' || ch === '?') && i + 1 < betweenText.length && /\s/.test(betweenText[i + 1])) {
+            const prefix = betweenText.slice(Math.max(0, i - 16), i + 1);
+            if (ch === '.' && (abbrevRx.test(prefix) || /(?:^|[\s(])[A-Z]\.$/.test(prefix))) {
+              continue;
+            }
+            bestIdx = i + 1;
+          }
+        }
+        return bestIdx;
+      }
+
+      function splitTermString(rawStr) {
+        const text = String(rawStr || '').trim();
+        if (!text) return [];
+
+        const normalized = text.replace(/\s*-->?\s*/g, ' → ').replace(/\s*→\s*/g, ' → ');
+
+        if (normalized.includes('→')) {
+          const parts = normalized.split(' → ');
+          if (parts.length >= 2) {
+            const entries = [];
+            let currentTerm = parts[0].replace(/^[•●◦▪\-*]\s*/, '').trim();
+
+            for (let i = 1; i < parts.length; i++) {
+              const seg = parts[i];
+              let currentMeaning = '';
+              let nextTerm = '';
+
+              if (i === parts.length - 1) {
+                currentMeaning = seg.trim();
+              } else {
+                const splitAt = findLastSentenceSplit(seg);
+                if (splitAt !== -1) {
+                  currentMeaning = seg.slice(0, splitAt).trim();
+                  nextTerm = seg.slice(splitAt).replace(/^[•●◦▪\-*]\s*/, '').trim();
+                } else {
+                  // Fallback: pull trailing capitalized phrase as next term
+                  const m = seg.match(/^([\s\S]+?)\s+([A-Z][A-Za-z0-9\s.,'&/()-]{1,65})$/);
+                  if (m) {
+                    currentMeaning = m[1].trim();
+                    nextTerm = m[2].trim();
+                  } else {
+                    currentMeaning = seg.trim();
+                    nextTerm = '';
+                  }
+                }
+              }
+
+              const cleanTerm = cleanGeneratedText(currentTerm).replace(/\*\*|==/g, '').trim();
+              const cleanMeaning = cleanGeneratedText(currentMeaning);
+              if (cleanTerm) {
+                entries.push({
+                  term: cleanTerm,
+                  word: cleanTerm,
+                  meaning: cleanMeaning || 'Key term to remember for exams.',
+                  highlightPhrase: ''
+                });
+              }
+              currentTerm = nextTerm;
+            }
+            return entries;
+          }
+        }
+
+        const entries = [];
+        for (const seg of normalized.split(/\r?\n+/)) {
+          const cleanSeg = seg.replace(/^[•●◦▪\-*]\s*/, '').trim();
+          if (!cleanSeg) continue;
+          const match = cleanSeg.match(/^([A-Za-z0-9\s.,'&/()-]{2,80}?)\s*(?::|—|–|\s-\s)\s+(.+)$/);
+          const term = cleanGeneratedText(match ? match[1] : cleanSeg).replace(/\*\*|==/g, '').trim();
+          const meaning = cleanGeneratedText(match ? match[2] : 'Key term to remember for exams.');
+          if (!term) continue;
+          entries.push({ term, word: term, meaning, highlightPhrase: '' });
+        }
+        return entries;
+      }
+
+      function splitTermEntries(raw) {
+        if (!raw) return [];
+        const items = Array.isArray(raw) ? raw : [raw];
+        const out = [];
+        const seen = new Set();
+
+        const pushEntry = (term, meaning, highlightPhrase = '') => {
+          const cleanTerm = cleanGeneratedText(String(term || '')).replace(/\*\*|==/g, '').trim();
+          const cleanMeaning = cleanGeneratedText(String(meaning || ''));
+          const cleanHl = cleanGeneratedText(String(highlightPhrase || '')).replace(/\*\*|==/g, '').trim();
+          if (!cleanTerm) return;
+          const key = cleanTerm.toLowerCase();
+          if (seen.has(key)) return;
+          seen.add(key);
+          out.push({
+            term: cleanTerm,
+            word: cleanTerm,
+            meaning: cleanMeaning || 'Key term to remember for exams.',
+            highlightPhrase: cleanHl
+          });
+        };
+
+        for (const item of items) {
+          if (typeof item === 'string') {
+            for (const parsed of splitTermString(item)) {
+              pushEntry(parsed.term, parsed.meaning, parsed.highlightPhrase);
+            }
+          } else if (item && typeof item === 'object') {
+            const term = String(item.term || item.word || item.name || item.keyword || '').trim();
+            const meaning = String(item.meaning || item.simpleMeaning || item.definition || item.answer || '').trim();
+            const highlightPhrase = String(item.highlightPhrase || item.highlight || '').trim();
+            if (!term && !meaning) continue;
+            if (meaning && /(?:\r?\n+|(?<=[.;!?])\s+)[A-Z0-9][A-Za-z0-9\s.,'&/()-]{1,88}?\s*(?:→|->)\s*/.test(meaning)) {
+              const combined = splitTermString(`${term} → ${meaning}`);
+              if (combined.length) {
+                combined.forEach((entry, i) => pushEntry(entry.term, entry.meaning, i === 0 ? highlightPhrase : ''));
+                continue;
+              }
+            }
+            pushEntry(term || meaning, meaning || 'Key term to remember for exams.', highlightPhrase);
+          }
+        }
+        return out.slice(0, 12);
+      }
+
       function normalizeImportantWordsList(rawWords) {
-        if (!Array.isArray(rawWords)) return [];
-        return rawWords.map((w) => {
-          if (typeof w === 'string') {
-            const parts = w.split(/\s*(?:[:=—–-]|→)\s*/);
-            const word = (parts[0] || '').trim();
-            const meaning = parts.slice(1).join(' — ').trim();
-            return word ? { word, meaning: meaning || 'Key term to remember for exams.' } : null;
-          }
-          if (w && typeof w === 'object') {
-            const word = String(w.word || w.term || w.name || w.keyword || '').trim();
-            const meaning = String(w.meaning || w.simpleMeaning || w.definition || w.answer || '').trim();
-            if (!word) return null;
-            return { word, meaning: meaning || 'Key term to remember for exams.' };
-          }
-          return null;
-        }).filter(Boolean).slice(0, 6);
+        return splitTermEntries(rawWords);
+      }
+
+      function deriveMainTakeaway(card) {
+        const explicit = cleanGeneratedText(String(card?.whyItMatters || card?.mainTakeaway || '')).trim();
+        if (explicit) return explicit;
+        if (card?.kind === 'table') {
+          const count = Array.isArray(card.rows) ? card.rows.length : 0;
+          return `Know all **${count} key items** in **${card.cardTitle || 'this list'}** so you can spot each one quickly on exams.`;
+        }
+        const source = cleanGeneratedText(String(card?.examAnswer || card?.simpleMeaning || card?.meaning || '')).trim();
+        if (!source) return '';
+        const firstSent = source.match(/^[^.!?]+[.!?]?/);
+        return (firstSent ? firstSent[0] : source).trim();
       }
 
       function normalizeSingleCardObj(c, idx = 0) {
@@ -2968,6 +3255,8 @@
         const rawRows = Array.isArray(c.rows) ? c.rows : (Array.isArray(c.tableRows) ? c.tableRows : []);
         const rawType = String(c.type || c.kind || '').toLowerCase().trim();
         const isTable = rawType === 'table' || rawRows.length > 0;
+        const whyItMatters = cleanGeneratedText(String(c.whyItMatters || c.mainTakeaway || '')).trim();
+        const memoryTrick = cleanGeneratedText(String(c.memoryTrick || c.memoryAcronym || c.acronym || '')).trim();
 
         if (isTable) {
           const rows = rawRows.map((r) => {
@@ -2987,15 +3276,17 @@
           if (!rows.length) return null;
 
           const title = String(c.title || c.cardTitle || c.tableTitle || c.heading || `Comparison Table ${idx + 1}`).trim();
-          const acronym = String(c.acronym || c.memoryAcronym || '').trim();
+          const acronym = String(c.acronym || c.memoryAcronym || memoryTrick || '').trim();
           return {
             kind: 'table',
             type: 'table',
             cardTitle: title,
             title,
             cardType: 'Comparison Table',
+            whyItMatters,
             memoryAcronym: acronym,
             acronym,
+            memoryTrick: memoryTrick || acronym,
             rows
           };
         }
@@ -3009,9 +3300,9 @@
         const finalMeaning = meaning || example || finalTitle;
         const rawKeywords = Array.isArray(c.keywords)
           ? c.keywords
-          : (Array.isArray(c.examKeywords) ? c.examKeywords : []);
+          : (Array.isArray(c.examKeywords) ? c.examKeywords : (typeof c.keywords === 'string' ? c.keywords.split(/[,;]+/) : []));
         const keywords = rawKeywords.map(k => String(k || '').trim()).filter(Boolean).slice(0, 6);
-        const importantWords = normalizeImportantWordsList(c.importantWords || c.keyTerms || c.terms);
+        const importantWords = splitTermEntries(c.importantWords || c.keyTerms || c.terms);
         const whoAndWhat = String(c.whoAndWhat || '').trim();
         const examQuestion = String(c.examQuestion || c.quickCheckQuestion || `What is ${finalTitle}?`).trim();
         const examAnswer = String(c.examAnswer || c.quickCheckAnswer || finalMeaning).trim();
@@ -3023,8 +3314,10 @@
           cardTitle: finalTitle,
           title: finalTitle,
           cardType: String(c.cardType || 'Concept').trim(),
+          whyItMatters,
           simpleMeaning: finalMeaning,
           meaning: finalMeaning,
+          memoryTrick,
           importantWords,
           simpleExample: example,
           example,
@@ -3252,12 +3545,12 @@
 
         if (action === 'simplify') {
           const cleaned = cleanPasteBox(payloadObj.rawText);
-          const systemInstruction = `You are Capy, a warm, encouraging top-student study buddy helping Zukieee ("Babyyy") study any subject over coffee.
-NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes in light, everyday English:
+          const systemInstruction = `You are a clear, friendly study guide writer for ANY academic subject.
+Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zero nicknames or emoji chains inside cards.
 1. Auto-detect subjectName & lessonTitle unless specified.
-2. cheatSheet: scholars[] (who, what), enumerations[] (title, items[]), keyTerms[] (term, answer).
-3. cards[]: kind="concept" (cardTitle, cardType, simpleMeaning, importantWords[{word, meaning}], simpleExample starting with "For example: ...", examQuestion, examAnswer, examKeywords[], whoAndWhat) AND kind="table" for ANY list of 2+ items (cardTitle, cardType="Comparison Table", memoryAcronym for 3-6 items, rows[{item, simpleMeaning, everydayExample, examKeyword}]).
-4. flashcards[] (6-15 plain-English cards) and quiz[] (5-15 MCQs; extract and solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true, never putting raw MCQ options into cards[]).`;
+2. cheatSheet: scholars[] (who, what), lawsFormulas[] (item, meaning), enumerations[] (title, items[]), keyTerms[] (term, answer).
+3. cards[]: kind="concept" (cardTitle, cardType, whyItMatters (1 crisp takeaway sentence), simpleMeaning (2–3 short sentences wrapping laws/terms/years in **...** and core purpose/rights in ==...==), memoryTrick (1 short line), importantWords[{term, meaning, highlightPhrase}], simpleExample starting with "For example: ...", examQuestion, examAnswer, examKeywords[], whoAndWhat) AND kind="table" for ANY list of 2+ items (cardTitle, cardType="Comparison Table", whyItMatters, memoryAcronym for 3-6 items, memoryTrick, rows[{item, simpleMeaning, everydayExample, examKeyword}]).
+4. flashcards[] (4-8 plain-English cards) and quiz[] (3-6 MCQs; extract and solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true, never putting raw MCQ options into cards[]).`;
 
           const controller = new AbortController();
           const timer = setTimeout(() => controller.abort(), 25000);
@@ -3528,7 +3821,9 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
 
       /* ==================== SPEECH SYNTHESIS (🔊 LISTEN) ==================== */
       function stopSpeaking() {
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        try {
+          if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        } catch { /* ignore speech cancel errors */ }
         state.speakingKey = null;
         document.querySelectorAll('.listen-btn.speaking').forEach(btn => {
           btn.classList.remove('speaking');
@@ -3537,8 +3832,8 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
       }
 
       function toggleSpeakCard(moduleId, cardIdx, btnEl) {
-        if (!('speechSynthesis' in window)) {
-          showToast('Sorry Babyyy, this browser does not support text-to-speech 🦫');
+        if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+          showToast('Sorry Babyyy, this browser does not support audio read-aloud 🦫');
           return;
         }
         const key = `${moduleId}_${cardIdx}`;
@@ -3549,23 +3844,28 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
 
         stopSpeaking();
 
-        let speechText;
-        if (card.kind === 'table') {
-          const rowsSpoken = card.rows.map(r => `${r.item}: ${r.simpleMeaning} ${r.everydayExample}`).join(' ');
-          speechText = `${card.cardTitle}. ${card.memoryAcronym ? card.memoryAcronym.replace(/^🧠\s*/, '') + '.' : ''} ${rowsSpoken}`;
-        } else {
-          speechText = `${card.cardTitle.replace(/^👤\s*/, '')}. ${card.simpleMeaning} ${card.simpleExample} Exam cue: If asked, ${card.examQuestion} Answer: ${card.examAnswer}`;
-        }
+        try {
+          let speechText;
+          if (card.kind === 'table') {
+            const rowsSpoken = (card.rows || []).map(r => `${r.item}: ${r.simpleMeaning} ${r.everydayExample}`).join(' ');
+            speechText = `${card.cardTitle}. ${card.whyItMatters || ''} ${card.memoryAcronym ? card.memoryAcronym.replace(/^🧠\s*/, '') + '.' : ''} ${rowsSpoken}`;
+          } else {
+            speechText = `${String(card.cardTitle || '').replace(/^👤\s*/, '')}. ${card.whyItMatters || ''} ${card.simpleMeaning || ''} ${card.simpleExample || ''} ${card.memoryTrick || ''} Exam cue: If asked, ${card.examQuestion || ''} Answer: ${card.examAnswer || ''}`;
+          }
 
-        const utter = new SpeechSynthesisUtterance(cleanGeneratedText(speechText).replace(/\*\*/g, ''));
-        utter.rate = 0.96;
-        utter.pitch = 1.03;
-        state.speakingKey = key;
-        btnEl.classList.add('speaking');
-        btnEl.textContent = '⏹️ Stop';
-        utter.onend = () => { if (state.speakingKey === key) stopSpeaking(); };
-        utter.onerror = () => { if (state.speakingKey === key) stopSpeaking(); };
-        window.speechSynthesis.speak(utter);
+          const utter = new SpeechSynthesisUtterance(cleanGeneratedText(speechText).replace(/\*\*|==/g, ''));
+          utter.rate = 0.96;
+          utter.pitch = 1.03;
+          state.speakingKey = key;
+          btnEl.classList.add('speaking');
+          btnEl.textContent = '⏹️ Stop';
+          utter.onend = () => { if (state.speakingKey === key) stopSpeaking(); };
+          utter.onerror = () => { if (state.speakingKey === key) stopSpeaking(); };
+          window.speechSynthesis.speak(utter);
+        } catch {
+          stopSpeaking();
+          showToast('Audio read-aloud could not start in this browser 🦫');
+        }
       }
 
       /* ==================== FLOATING HEARTS & CONFETTI ==================== */
@@ -3607,12 +3907,17 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
 
       /* ==================== THEME & AI STATUS INDICATORS ==================== */
       function applyPreferences() {
-        const isDark = localStorage.getItem(STORAGE_KEYS.THEME) === 'dark';
+        let isDark = false;
+        let isBig = false;
+        try {
+          isDark = localStorage.getItem(STORAGE_KEYS.THEME) === 'dark';
+          isBig = localStorage.getItem(STORAGE_KEYS.BIG_TEXT) === 'true';
+        } catch { /* ignore storage restrictions */ }
+
         document.documentElement.classList.toggle('dark', isDark);
         els.themeBtn.textContent = isDark ? '☀️' : '🌙';
         els.themeBtn.title = isDark ? 'Switch to Day Sky-Blue' : 'Switch to Night Blue';
 
-        const isBig = localStorage.getItem(STORAGE_KEYS.BIG_TEXT) === 'true';
         document.documentElement.classList.toggle('big-text', isBig);
         els.biggerTextBtn.classList.toggle('active', isBig);
         els.biggerTextBtn.setAttribute('aria-pressed', String(isBig));
@@ -3778,12 +4083,23 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
           </div>
         `;
 
+        const takeawayText = deriveMainTakeaway(card);
+        const takeawayHtml = takeawayText
+          ? `
+            <div class="takeaway-banner">
+              <span class="takeaway-label">🎯 Main Takeaway (Why This Matters)</span>
+              <span>${renderSmartHighlights(takeawayText)}</span>
+            </div>
+          ` : '';
+
         if (card.kind === 'table') {
           const recallId = `recall_${mod.id}_${idx}`;
+          const tableMemory = card.memoryAcronym || card.memoryTrick || '';
           return `
             <div class="concept-card ${isDone ? 'done' : ''}">
               ${headerHtml}
-              ${card.memoryAcronym ? `<div class="acronym-banner">${escapeHTML(card.memoryAcronym)}</div>` : ''}
+              ${takeawayHtml}
+              ${tableMemory ? `<div class="acronym-banner">${renderSmartHighlights(tableMemory)}</div>` : ''}
               <div class="table-scroll">
                 <table class="comp-table">
                   <thead>
@@ -3797,10 +4113,10 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
                   <tbody>
                     ${card.rows.map(r => `
                       <tr>
-                        <td class="comp-item-cell">${renderHighlightedText(r.item)}</td>
-                        <td>${renderHighlightedText(r.simpleMeaning)}</td>
-                        <td>${renderHighlightedText(r.everydayExample)}</td>
-                        <td><span class="kw-chip">🎯 ${escapeHTML(cleanGeneratedText(r.examKeyword).replace(/\*\*/g, ''))}</span></td>
+                        <td class="comp-item-cell">${renderSmartHighlights(r.item)}</td>
+                        <td>${renderSmartHighlights(r.simpleMeaning)}</td>
+                        <td>${renderSmartHighlights(r.everydayExample)}</td>
+                        <td><span class="kw-chip">🎯 ${escapeHTML(cleanGeneratedText(r.examKeyword).replace(/\*\*|==/g, ''))}</span></td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -3822,36 +4138,42 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         }
 
         const recallId = `recall_${mod.id}_${idx}`;
-        const kws = card.examKeywords || card.keywords || [];
+        const kws = Array.isArray(card.examKeywords) ? card.examKeywords : (Array.isArray(card.keywords) ? card.keywords : []);
         const kwHtml = kws.length
-          ? `<div class="keyword-chips">${kws.map(kw => `<span class="kw-chip">✨ ${escapeHTML(kw)}</span>`).join('')}</div>`
+          ? `<div class="keyword-chips">${kws.map(kw => `<span class="kw-chip">✨ ${escapeHTML(cleanGeneratedText(kw).replace(/\*\*|==/g, ''))}</span>`).join('')}</div>`
           : '';
 
-        const wordsList = Array.isArray(card.importantWords) ? card.importantWords : [];
+        // Always pass through splitTermEntries so even old merged strings in localStorage render as separate stacked mini-items!
+        const wordsList = splitTermEntries(card.importantWords || card.whoAndWhat || '');
         let importantWordsHtml = '';
         if (wordsList.length) {
           importantWordsHtml = `
             <div class="micro-line words-line">
               <span class="micro-label">🔑 Important Words:</span>
               <ul class="important-words-list">
-                ${wordsList.map(w => `<li><span class="important-word-term">${escapeHTML(cleanGeneratedText(w.word).replace(/\*\*/g, ''))}</span><span class="iw-arrow">→</span><span>${renderHighlightedText(w.meaning)}</span></li>`).join('')}
+                ${wordsList.map(w => `
+                  <li>
+                    <span class="important-word-term">${escapeHTML(cleanGeneratedText(w.term || w.word).replace(/\*\*|==/g, ''))}</span>
+                    <span class="important-word-meaning">${renderSmartHighlights(w.meaning, w.highlightPhrase)}</span>
+                  </li>
+                `).join('')}
               </ul>
             </div>
           `;
-        } else if (card.whoAndWhat || kws.length) {
-          const fallbackItems = [];
-          if (card.whoAndWhat) fallbackItems.push(renderHighlightedText(card.whoAndWhat));
-          else if (kws.length) fallbackItems.push(kws.map(k => `<span class="important-word-term">${escapeHTML(cleanGeneratedText(k).replace(/\*\*/g, ''))}</span>`).join(' '));
+        } else if (kws.length) {
           importantWordsHtml = `
             <div class="micro-line words-line">
               <span class="micro-label">🔑 Important Words:</span>
-              <span>${fallbackItems.join(' • ')}</span>
+              <ul class="important-words-list">
+                ${kws.map(k => `<li><span class="important-word-term">${escapeHTML(cleanGeneratedText(k).replace(/\*\*|==/g, ''))}</span></li>`).join('')}
+              </ul>
             </div>
           `;
         }
 
         const meaningText = card.simpleMeaning || card.meaning || '';
         const exampleText = card.simpleExample || card.example || '';
+        const memoryTrickText = cleanGeneratedText(String(card.memoryTrick || '')).trim();
 
         const detailGridHtml = (importantWordsHtml || exampleText)
           ? `
@@ -3860,7 +4182,7 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
               ${exampleText ? `
                 <div class="micro-line example-line">
                   <span class="micro-label">🌟 Everyday Example:</span>
-                  <span>${renderHighlightedText(exampleText)}</span>
+                  <span>${renderSmartHighlights(exampleText)}</span>
                 </div>
               ` : ''}
             </div>
@@ -3869,27 +4191,35 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         return `
           <div class="concept-card ${isDone ? 'done' : ''}">
             ${headerHtml}
+            ${takeawayHtml}
 
             <div class="micro-line">
               <span class="micro-label">💬 Simple Meaning:</span>
-              <span>${renderHighlightedText(meaningText)}</span>
+              <span>${renderSmartHighlights(meaningText)}</span>
             </div>
 
             ${detailGridHtml}
 
+            ${memoryTrickText ? `
+              <div class="micro-line memory-line">
+                <span class="micro-label">🧠 Memory Trick:</span>
+                <span>${renderSmartHighlights(memoryTrickText)}</span>
+              </div>
+            ` : ''}
+
             <div class="micro-line exam-line">
               <span class="micro-label">🎯 Exam Cue:</span>
-              <span>If asked: “${renderHighlightedText(card.examQuestion)}” <span class="cue-ans">→ Answer:</span> ${renderHighlightedText(card.examAnswer)}</span>
+              <span>If asked: “${renderSmartHighlights(card.examQuestion)}” <span class="cue-ans">→ Answer:</span> ${renderSmartHighlights(card.examAnswer)}</span>
               ${kwHtml}
             </div>
 
             <div class="recall-box">
               <div class="recall-row">
-                <span class="recall-q">💡 Quick Recall: ${renderHighlightedText(card.examQuestion)}</span>
+                <span class="recall-q">💡 Quick Recall: ${renderSmartHighlights(card.examQuestion)}</span>
                 <button type="button" class="recall-reveal-btn" data-action="recall" data-target="${escapeHTML(recallId)}">👀 Reveal Answer</button>
               </div>
               <div class="recall-answer" id="${escapeHTML(recallId)}">
-                <strong>Answer:</strong> ${renderHighlightedText(card.examAnswer)}
+                <strong>Answer:</strong> ${renderSmartHighlights(card.examAnswer)}
               </div>
             </div>
           </div>
@@ -4711,14 +5041,16 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
       /* ==================== EVENT LISTENERS ==================== */
       els.themeBtn.addEventListener('click', () => {
         const nextDark = !document.documentElement.classList.contains('dark');
-        localStorage.setItem(STORAGE_KEYS.THEME, nextDark ? 'dark' : 'light');
+        try { localStorage.setItem(STORAGE_KEYS.THEME, nextDark ? 'dark' : 'light'); } catch { /* ignore */ }
+        document.documentElement.classList.toggle('dark', nextDark);
         applyPreferences();
         showToast(nextDark ? 'Night Blue mode on — cozy for your eyes 🌙💙' : 'Day Sky-Blue mode on ☀️💙');
       });
 
       els.biggerTextBtn.addEventListener('click', () => {
         const nextBig = !document.documentElement.classList.contains('big-text');
-        localStorage.setItem(STORAGE_KEYS.BIG_TEXT, String(nextBig));
+        try { localStorage.setItem(STORAGE_KEYS.BIG_TEXT, String(nextBig)); } catch { /* ignore */ }
+        document.documentElement.classList.toggle('big-text', nextBig);
         applyPreferences();
         showToast(nextBig ? 'Bigger text on (Aa+) — comfy reading! 💙' : 'Standard text size restored 💙');
       });
@@ -5588,20 +5920,20 @@ NEVER dump raw pasted textbook paragraphs onto cards! Rewrite 100% of the notes 
         e.preventDefault();
         const key = els.apiKeyInput.value.trim();
         if (!key) {
-          localStorage.removeItem(STORAGE_KEYS.API_KEY);
+          try { localStorage.removeItem(STORAGE_KEYS.API_KEY); } catch { /* ignore */ }
           updateAiIndicators();
           closeModal(els.aiModal);
           showToast('Backup key cleared 🦫');
           return;
         }
-        localStorage.setItem(STORAGE_KEYS.API_KEY, key);
+        try { localStorage.setItem(STORAGE_KEYS.API_KEY, key); } catch { showToast('Could not save preference in browser storage 🦫'); }
         updateAiIndicators();
         closeModal(els.aiModal);
         showToast('Study preferences saved! Ready whenever you are 💙');
       });
 
       els.removeApiKeyBtn.addEventListener('click', () => {
-        localStorage.removeItem(STORAGE_KEYS.API_KEY);
+        try { localStorage.removeItem(STORAGE_KEYS.API_KEY); } catch { /* ignore */ }
         els.apiKeyInput.value = '';
         updateAiIndicators();
         showToast('Backup key removed 🦫');
