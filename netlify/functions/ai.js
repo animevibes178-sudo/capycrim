@@ -695,13 +695,123 @@ function normalizeImportantWords(rawWords) {
   return splitTermEntries(rawWords);
 }
 
-function normalizeAiCard(c, idx) {
+function trimToSentences(text, maxSentences = 2, maxChars = 260) {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  const sents = splitSentencesSafe(clean);
+  if (!sents.length) return clean.slice(0, maxChars).trim();
+  let out = sents.slice(0, maxSentences).join(' ').trim();
+  if (out.length > maxChars && sents.length > 1) {
+    out = sents[0].trim();
+  }
+  return out;
+}
+
+function isMeaningJustTitle(meaning, title) {
+  const m = String(meaning || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const t = String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (!m) return true;
+  if (!t) return false;
+  return m === t || (m.length <= t.length + 10 && (m.includes(t) || t.includes(m)));
+}
+
+function repairCardFieldMapping(card, sourceText = '') {
+  if (!card || card.kind !== 'concept') return card;
+
+  let why = String(card.whyItMatters || '').trim();
+  let meaning = String(card.simpleMeaning || card.meaning || '').trim();
+  let trick = String(card.memoryTrick || '').trim();
+  let example = String(card.simpleExample || card.example || '').trim();
+  let examQ = String(card.examQuestion || '').trim();
+  let examA = String(card.examAnswer || '').trim();
+  const title = String(card.cardTitle || card.title || '').trim();
+
+  // 1. If Gemini accidentally dumped memory tricks, examples, or exam Q&As inside whyItMatters, peel them out cleanly!
+  if (why) {
+    const extractAndStrip = (rx, targetSetter) => {
+      const m = why.match(rx);
+      if (m && m[1]) {
+        targetSetter(m[1].trim());
+        why = why.replace(m[0], ' ').trim();
+      }
+    };
+    extractAndStrip(/(?:🧠\s*)?Memory\s+Trick\s*:\s*([\s\S]+?)(?=(?:🌟|For\s+example\s*:|🎯|Exam\s+Cue\s*:|If\s+asked\s*:|🔑|Important\s+Words\s*:|$))/i, (v) => { if (!trick) trick = v; });
+    extractAndStrip(/(?:🌟\s*)?(?:Everyday\s+Example\s*:\s*)?(For\s+example\s*:[\s\S]+?)(?=(?:🧠|Memory\s+Trick\s*:|🎯|Exam\s+Cue\s*:|If\s+asked\s*:|🔑|Important\s+Words\s*:|$))/i, (v) => { if (!example) example = v; });
+    extractAndStrip(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*["“]?([^"”→\n]+)["”]?\s*(?:→|->)\s*(?:Answer\s*:\s*)?([\s\S]+?)(?=(?:✨|Keywords\s*:|$))/i, (q) => {
+      const fullMatch = why.match(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*["“]?([^"”→\n]+)["”]?\s*(?:→|->)\s*(?:Answer\s*:\s*)?([\s\S]+?)(?=(?:✨|Keywords\s*:|$))/i);
+      if (fullMatch) {
+        if (!examQ || examQ === `What is ${title}?`) examQ = fullMatch[1].trim();
+        if (!examA || isMeaningJustTitle(examA, title)) examA = fullMatch[2].trim();
+      }
+    });
+    // Strip leaked "Keywords:" tail from whyItMatters
+    why = why.replace(/(?:✨\s*)?(?:Exam\s+)?Keywords?\s*:\s*[\s\S]*$/i, '').trim();
+
+    // If simpleMeaning was empty or just repeated the title, rescue the rich body from whyItMatters!
+    if (isMeaningJustTitle(meaning, title) && why.length > title.length + 25) {
+      meaning = why;
+    }
+
+    // Keep whyItMatters strictly to 1–2 concise sentences!
+    why = trimToSentences(why, 2, 260);
+  }
+
+  // 2. Guard: simpleMeaning can NEVER equal cardTitle!
+  if (isMeaningJustTitle(meaning, title)) {
+    const wordsMeanings = (card.importantWords || [])
+      .filter(w => w && w.meaning && !/^key term to remember/i.test(w.meaning))
+      .map(w => `**${w.term || w.word}**: ${w.meaning}`);
+    if (wordsMeanings.length) {
+      meaning = wordsMeanings.join('\n\n');
+    } else if (sourceText) {
+      const sents = splitSentencesSafe(sourceText);
+      const paras = [];
+      for (let i = 0; i < sents.length; i += 2) {
+        paras.push(sents.slice(i, i + 2).join(' '));
+      }
+      meaning = paras.join('\n\n') || sourceText;
+    } else if (example && !isMeaningJustTitle(example, title)) {
+      meaning = example;
+    }
+  }
+
+  // 3. Guard: never leave just the card title as a bogus Important Words entry
+  let cleanedWords = (Array.isArray(card.importantWords) ? card.importantWords : []).filter((w) => {
+    const t = String(w?.term || w?.word || '').trim();
+    const m = String(w?.meaning || '').trim();
+    if (!t) return false;
+    if (isMeaningJustTitle(t, title) && (!m || /^key term to remember/i.test(m) || isMeaningJustTitle(m, title))) {
+      return false;
+    }
+    return true;
+  });
+
+  if (!examA || isMeaningJustTitle(examA, title)) {
+    examA = trimToSentences(meaning, 1, 200) || meaning;
+  }
+
+  return {
+    ...card,
+    whyItMatters: why || trimToSentences(meaning, 1, 220),
+    simpleMeaning: meaning,
+    meaning,
+    memoryTrick: trick,
+    importantWords: cleanedWords,
+    simpleExample: example,
+    example,
+    examQuestion: examQ || `What is ${title}?`,
+    examAnswer: examA,
+    examCue: `If asked: "${examQ || `What is ${title}?`}" → Answer: ${examA}`
+  };
+}
+
+function normalizeAiCard(c, idx, sourceText = '') {
   if (!c || typeof c !== 'object') return null;
 
   const rawRows = Array.isArray(c.rows) ? c.rows : (Array.isArray(c.tableRows) ? c.tableRows : []);
   const rawType = String(c.type || c.kind || '').toLowerCase().trim();
   const isTable = rawType === 'table' || rawRows.length > 0;
-  const whyItMatters = String(c.whyItMatters || c.mainTakeaway || '').trim();
+  const whyItMatters = trimToSentences(String(c.whyItMatters || c.mainTakeaway || '').trim(), 2, 260);
   const memoryTrick = String(c.memoryTrick || c.memoryAcronym || c.acronym || '').trim();
 
   if (isTable) {
@@ -730,7 +840,7 @@ function normalizeAiCard(c, idx) {
       cardTitle: title,
       title,
       cardType: 'Comparison Table',
-      whyItMatters,
+      whyItMatters: whyItMatters || `Master all ${rows.length} items in **${title}** so you can distinguish each one on exams.`,
       memoryAcronym: acronym,
       acronym,
       memoryTrick: memoryTrick || acronym,
@@ -739,12 +849,11 @@ function normalizeAiCard(c, idx) {
   }
 
   const title = String(c.title || c.cardTitle || c.sectionTitle || c.heading || c.term || c.name || '').trim();
-  const meaning = String(c.meaning || c.simpleMeaning || c.easyExplanation || c.explanation || c.definition || '').trim();
-  const example = String(c.example || c.simpleExample || c.everydayExample || c.realLifeExample || '').trim();
-  if (!title && !meaning) return null;
+  const meaning = String(c.simpleMeaning || c.meaning || c.easyExplanation || c.explanation || c.definition || '').trim();
+  const example = String(c.simpleExample || c.example || c.everydayExample || c.realLifeExample || '').trim();
+  if (!title && !meaning && !c.whyItMatters) return null;
 
   const finalTitle = title || `Concept ${idx + 1}`;
-  const finalMeaning = meaning || example || finalTitle;
   const rawKeywords = Array.isArray(c.keywords)
     ? c.keywords
     : (Array.isArray(c.examKeywords) ? c.examKeywords : []);
@@ -752,19 +861,18 @@ function normalizeAiCard(c, idx) {
 
   const importantWords = normalizeImportantWords(c.importantWords || c.keyTerms || c.terms);
   const examQuestion = String(c.examQuestion || `What is ${finalTitle}?`).trim();
-  const examAnswer = String(c.examAnswer || finalMeaning).trim();
-  const examCue = String(c.examCue || `If asked: "${examQuestion}" → Answer: ${examAnswer}`).trim();
+  const examAnswer = String(c.examAnswer || '').trim();
   const whoAndWhat = String(c.whoAndWhat || '').trim();
 
-  return {
+  const rawCard = {
     kind: 'concept',
     type: 'concept',
     cardTitle: finalTitle,
     title: finalTitle,
     cardType: String(c.cardType || 'Concept').trim(),
-    whyItMatters,
-    simpleMeaning: finalMeaning,
-    meaning: finalMeaning,
+    whyItMatters: String(c.whyItMatters || c.mainTakeaway || '').trim(),
+    simpleMeaning: meaning,
+    meaning,
     memoryTrick,
     importantWords,
     simpleExample: example,
@@ -773,14 +881,15 @@ function normalizeAiCard(c, idx) {
     keywords: keywords.length ? keywords : [finalTitle],
     whoAndWhat,
     examQuestion,
-    examAnswer,
-    examCue
+    examAnswer
   };
+
+  return repairCardFieldMapping(rawCard, sourceText);
 }
 
-function normalizeAiCards(parsed) {
+function normalizeAiCards(parsed, sourceText = '') {
   const candidates = flattenCardCandidates(parsed);
-  return candidates.map((c, idx) => normalizeAiCard(c, idx)).filter(Boolean);
+  return candidates.map((c, idx) => normalizeAiCard(c, idx, sourceText)).filter(Boolean);
 }
 
 async function handleSimplify(body, backupKey) {
@@ -820,26 +929,27 @@ Formatting Rules:
    - lawsFormulas[]: EVERY Republic Act, Memorandum Order, law/article, root word, or formula explicitly mentioned in the text with its full 1-line meaning.
    - enumerations[]: EVERY grouped list (2+ items) from the text.
    - keyTerms[]: EVERY key term from the text with a clear plain-English meaning.
-5. cards[] — ordered top-to-bottom covering 100% of all real lesson content without dropping a single detail:
+5. cards[] — STRICT FIELD SEPARATION (NEVER put explanations, memory tricks, examples, or exam Q&As inside whyItMatters! Every field has ONE dedicated purpose):
    - kind="concept":
-     * cardTitle: clear natural title (e.g. "Legal Basis & Key Laws", "Republic Act No. 10908")
+     * cardTitle: clear natural title (e.g. "What is Criminology?", "Origin of the Word Criminology")
      * cardType: "Definition", "Etymology", "Who & What", "Law / Rule", "Formula", or "Concept"
-     * whyItMatters: 1 bold, crystal-clear sentence summarizing the main takeaway and why it matters for exams (using **...** and ==...== markers).
-     * simpleMeaning: Cover ALL topics, laws, authors, dates, and details in this section (NEVER just the first sentence!), broken into short, readable 2-sentence mini-paragraphs separated by \\n\\n with **sky-blue** and ==warm-amber== highlights.
-     * memoryTrick: 1 short, easy-to-remember memory cue or line (e.g., "10908 = History Integrate · 8371 = IPRA Rights").
-     * importantWords: MUST extract EVERY SINGLE law, Republic Act, Memorandum Order, scholar/author, date, or key term mentioned in this section as separate clean objects [{ term, meaning, highlightPhrase }]! If the text mentions 5 laws/authors (e.g. CHED Memorandum Order No. 02 Series of 2019, Republic Act No. 10908, Republic Act No. 8371 (IPRA of 1997), Jacob et al., etc.), importantWords MUST contain ALL 5 items—NEVER just 1 and NEVER merge two terms into one entry! Keep each item's meaning complete with all specific facts (who/what it covers, full purpose, key provisions) in plain English, and set highlightPhrase to the exact core purpose/right phrase inside meaning for warm-amber highlighting.
-     * simpleExample: ONE short concrete real-life example starting with "For example: ..." using **...** and ==...== markers.
+     * whyItMatters: STRICTLY 1–2 short sentences ONLY explaining why this section matters for exams. NEVER append explanations, memory tricks, examples, exam Q&As, or keywords here!
+     * simpleMeaning: REQUIRED! Complete, easy-to-understand plain-English explanation covering 100% of the facts in this section, formatted into short 2-sentence paragraphs separated by \\n\\n with **sky-blue** and ==warm-amber== highlights. NEVER put just the card title here!
+     * importantWords: REQUIRED! Array of { term, meaning, highlightPhrase } objects containing EVERY SINGLE author, law, Latin/Greek root, legal term, view, division, perspective, or sub-area in this section (e.g. Walsh (2012), Edwin Sutherland & Donald Cressey, Siegel (2016), Dolo, Culpa, Consensus View, Conflict View, Interactionist View, Paul Topinard (1889), Crimen, Logia, Sociology of Law, Criminal Etiology, Penology, etc.). NEVER put just the card title here and NEVER merge multiple terms into one item!
+     * memoryTrick: 1 short catchy memory cue ONLY (keep separate from whyItMatters).
+     * simpleExample: 1 short concrete everyday example starting with "For example: ..." ONLY (keep separate from whyItMatters).
      * examQuestion: crisp likely exam question
      * examAnswer: direct 1-line exam answer using ONLY source facts
      * examKeywords: 2–6 trigger words/names/laws/years from the text
      * whoAndWhat: "Name (Year) → 1-line source fact" if tied to a person, else ""
-   - kind="table" for ANY list of 2+ related items:
-     * cardTitle: clean group title keeping exact count/heading (e.g. "4 Natures of Criminology", "3 Views of Crime")
+   - kind="table" for ANY list of 2+ related items (e.g. 3 Views of Crime, 3 Principal Divisions, 4 Natures, 6 Major Perspectives, 6 Criminological Enterprise Sub-areas):
+     * cardTitle: clean group title keeping exact count/heading
      * cardType: "Comparison Table"
-     * whyItMatters: 1 crisp sentence explaining what this grouped list covers and why it's tested.
+     * whyItMatters: STRICTLY 1–2 short sentences explaining why this grouped list matters for exams.
+     * simpleMeaning: 1–2 clear sentences introducing all items in this table.
      * memoryAcronym: short acronym for 3–6 items (e.g. "A-S-D-N: Applied · Social · Dynamic · Nationalistic"), else ""
      * memoryTrick: 1 short memory cue for recalling the list, else ""
-     * rows[]: EVERY item in the list with { item, simpleMeaning (complete plain-English sentence with **...** / ==...== highlights), everydayExample ("For example: ..."), examKeyword (1–4 words) }
+     * rows[]: EVERY item in the list with { item, simpleMeaning (complete plain-English definition including all forces/bullets with **...** / ==...== highlights), everydayExample ("For example: ..."), examKeyword (1–4 words) }
 6. flashcards[]: 4 to 10 crisp study flashcards covering EVERY law, order, author, and key term from the text.
 7. quiz[]: 3 to 8 multiple-choice questions (4 distinct options, 0-based correctIndex, crisp 1-line explanation with zero pep-talk/emojis, fromKnowledgeCheck boolean). Solve ANY embedded Knowledge Check questions FIRST with fromKnowledgeCheck=true and strip raw A/B/C/D options from cards[].`;
 
@@ -919,13 +1029,13 @@ ${cleanedText.slice(0, 18000)}`;
           type: 'OBJECT',
           properties: {
             kind: { type: 'STRING', enum: ['concept', 'table'] },
-            cardTitle: { type: 'STRING' },
+            cardTitle: { type: 'STRING', description: 'Short section/concept title only.' },
             cardType: { type: 'STRING' },
-            whyItMatters: { type: 'STRING' },
-            simpleMeaning: { type: 'STRING' },
-            memoryTrick: { type: 'STRING' },
+            whyItMatters: { type: 'STRING', description: 'STRICTLY 1-2 short sentences ONLY on why this matters for exams. Never include examples, memory tricks, or exam Q&As.' },
+            simpleMeaning: { type: 'STRING', description: 'REQUIRED complete plain-English explanation of all facts in this section in short 2-sentence paragraphs separated by \\n\\n. Never just the card title.' },
             importantWords: {
               type: 'ARRAY',
+              description: 'Every single author, law, root word, legal term, view, division, perspective, or sub-area in this section. Never just the card title.',
               items: {
                 type: 'OBJECT',
                 properties: {
@@ -936,7 +1046,8 @@ ${cleanedText.slice(0, 18000)}`;
                 required: ['term', 'meaning']
               }
             },
-            simpleExample: { type: 'STRING' },
+            memoryTrick: { type: 'STRING', description: '1 short catchy memory cue only.' },
+            simpleExample: { type: 'STRING', description: '1 short concrete real-life example starting with For example: only.' },
             examKeywords: { type: 'ARRAY', items: { type: 'STRING' } },
             whoAndWhat: { type: 'STRING' },
             examQuestion: { type: 'STRING' },
@@ -956,7 +1067,7 @@ ${cleanedText.slice(0, 18000)}`;
               }
             }
           },
-          required: ['kind', 'cardTitle', 'cardType']
+          required: ['kind', 'cardTitle', 'cardType', 'whyItMatters', 'simpleMeaning']
         }
       },
       flashcards: {
@@ -1002,7 +1113,7 @@ ${cleanedText.slice(0, 18000)}`;
       }
     });
     parsed = safeParseJson(jsonText) || {};
-    normalizedCards = normalizeAiCards(parsed);
+    normalizedCards = normalizeAiCards(parsed, cleanedText);
   }
 
   // Automatic 1-time simplified retry if the model ever returns 0 cards (or when simplifiedRetry is requested)
@@ -1056,7 +1167,7 @@ ${cleanedText.slice(0, 16000)}`;
       }
     });
     const retryParsed = safeParseJson(retryText) || {};
-    const retryCards = normalizeAiCards(retryParsed);
+    const retryCards = normalizeAiCards(retryParsed, cleanedText);
     if (retryCards.length > 0) {
       parsed = retryParsed;
       normalizedCards = retryCards;
