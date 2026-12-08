@@ -82,6 +82,8 @@
 
     html {
       font-size: 16px;
+      width: 100%;
+      max-width: 100%;
       scroll-behavior: smooth;
       -webkit-tap-highlight-color: transparent;
       overflow-x: hidden;
@@ -99,6 +101,8 @@
 
     body {
       margin: 0;
+      width: 100%;
+      max-width: 100%;
       font-family: 'Nunito', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background-color: var(--bg);
       background-image:
@@ -860,12 +864,14 @@
     }
 
     .lesson-title {
+      width: 100%;
+      display: block;
       font-size: 1.3rem;
       font-weight: 800;
       line-height: 1.35;
       color: var(--text);
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     @media (min-width: 640px) {
@@ -1047,9 +1053,14 @@
       background: var(--card-tint);
       border: 1.5px solid var(--border-strong);
       border-radius: var(--radius-md);
-      padding: 1.15rem 1.2rem;
+      padding: 1rem;
+      width: 100%;
       box-shadow: var(--shadow-sm);
       transition: border-color var(--transition), background-color var(--transition);
+    }
+
+    @media (min-width: 640px) {
+      .concept-card { padding: 1.15rem 1.25rem; }
     }
 
     .concept-card.done {
@@ -1059,62 +1070,95 @@
 
     .concept-header {
       display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
+      flex-direction: column;
+      align-items: stretch;
       gap: 0.65rem;
-      flex-wrap: wrap;
-      margin-bottom: 0.85rem;
+      width: 100%;
+      margin-bottom: 0.9rem;
     }
 
-    .concept-title-group { flex: 1; min-width: 200px; }
+    .concept-top-row {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 0.5rem;
+      width: 100%;
+    }
 
     .concept-meta-row {
       display: flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.5rem;
       flex-wrap: wrap;
-      margin-bottom: 0.25rem;
+      width: 100%;
     }
 
     .card-index-pill {
-      font-size: 0.72rem;
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.74rem;
       font-weight: 800;
-      padding: 0.14rem 0.56rem;
+      padding: 0.22rem 0.64rem;
       border-radius: var(--radius-pill);
       background: var(--accent-soft);
       color: var(--accent-dark);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     html.dark .card-index-pill { color: #AED9FF; }
 
     .card-type-pill {
-      font-size: 0.72rem;
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.74rem;
       font-weight: 800;
-      padding: 0.14rem 0.56rem;
+      padding: 0.22rem 0.64rem;
       border-radius: var(--radius-pill);
       background: var(--card);
       border: 1px solid var(--border);
       color: var(--text-soft);
+      max-width: 100%;
     }
 
     .concept-title {
+      width: 100%;
+      display: block;
       font-size: 1.2rem;
       font-weight: 800;
-      line-height: 1.32;
+      line-height: 1.35;
       color: var(--text);
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
+    }
+
+    .concept-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+      width: 100%;
     }
 
     @media (min-width: 640px) {
       .concept-title { font-size: 1.28rem; }
     }
 
-    .concept-actions { display: flex; align-items: center; gap: 0.42rem; flex-wrap: wrap; }
+    @media (min-width: 768px) {
+      .concept-top-row {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+      .concept-meta-row { width: auto; }
+      .concept-actions { width: auto; flex-shrink: 0; }
+    }
 
     .listen-btn, .gotit-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 0.28rem;
       min-height: 44px;
       padding: 0.4rem 0.85rem;
@@ -1124,6 +1168,8 @@
       color: var(--text-soft);
       font-size: 0.82rem;
       font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .listen-btn:hover { border-color: var(--accent); color: var(--accent-dark); }
@@ -1139,10 +1185,11 @@
       padding: 1rem;
       margin-bottom: 0.85rem;
       font-size: 1rem;
-      line-height: 1.7;
+      line-height: 1.65;
       color: var(--text);
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      width: 100%;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     @media (min-width: 640px) {
@@ -1190,14 +1237,15 @@
       background: rgba(224, 242, 254, 0.82);
       border-left: 4px solid #0EA5E9;
       border-radius: 12px;
-      padding: 0.875rem;
+      padding: 1rem;
       margin-bottom: 0.85rem;
-      font-size: 0.98rem;
+      font-size: 1rem;
       font-weight: 700;
       line-height: 1.6;
       color: #082F49;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      width: 100%;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     html.dark .takeaway-banner {
@@ -1241,10 +1289,10 @@
     .important-words-list li {
       padding-bottom: 0.75rem;
       border-bottom: 1px solid #E0F2FE;
-      font-size: 0.96rem;
+      font-size: 1rem;
       line-height: 1.6;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     html.dark .important-words-list li {
@@ -1494,14 +1542,74 @@
       min-height: 44px;
     }
 
-    @media (max-width: 420px) {
-      .lesson-card { padding: 1rem; }
-      .concept-card { padding: 1rem; }
-      .concept-title-group { min-width: 0; }
-      .mini-progress-inline { min-width: 0; justify-content: flex-start; }
-      .recall-q { min-width: 0; }
-      .mode-switch { width: 100%; }
-      .mode-switch-btn { flex: 1; text-align: center; justify-content: center; }
+    @media (max-width: 480px) {
+      .progress-header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+      }
+      .progress-header > span {
+        width: 100%;
+        min-width: 100%;
+        display: block;
+      }
+      .progress-comfy-pill {
+        width: 100%;
+        justify-content: center;
+      }
+      .lesson-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.7rem;
+      }
+      .lesson-top > div:first-child {
+        width: 100%;
+        min-width: 100%;
+      }
+      .lesson-actions-top {
+        width: 100%;
+        justify-content: flex-start;
+      }
+      .view-controls-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.6rem;
+      }
+      .mode-switch {
+        width: 100%;
+      }
+      .mode-switch-btn {
+        flex: 1;
+        text-align: center;
+        justify-content: center;
+      }
+      .mini-progress-inline {
+        width: 100%;
+        min-width: 100%;
+        justify-content: space-between;
+      }
+      .recall-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.55rem;
+      }
+      .recall-q {
+        width: 100%;
+        min-width: 100%;
+      }
+      .recall-reveal-btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .coverage-full-bar,
+      .coverage-autofill-top {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .coverage-gen-btn {
+        width: 100%;
+        justify-content: center;
+      }
     }
 
     .lesson-footer-right {
@@ -1620,8 +1728,8 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     @media (min-width: 640px) {
@@ -2019,12 +2127,15 @@
     }
 
     .saved-topic-title {
+      width: 100%;
+      min-width: 100%;
+      display: block;
       font-size: 1rem;
       font-weight: 800;
       line-height: 1.35;
       color: var(--text);
-      overflow-wrap: anywhere;
-      word-break: break-word;
+      word-break: normal;
+      overflow-wrap: break-word;
     }
 
     .saved-topic-meta {
@@ -2332,15 +2443,18 @@
     .deeper-btn {
       display: inline-flex;
       align-items: center;
-      gap: 0.25rem;
-      min-height: 36px;
-      padding: 0.3rem 0.68rem;
+      justify-content: center;
+      gap: 0.28rem;
+      min-height: 44px;
+      padding: 0.4rem 0.85rem;
       border-radius: var(--radius-pill);
       background: var(--accent-softer);
       border: 1.5px solid var(--border-strong);
       color: var(--accent-dark);
-      font-size: 0.78rem;
+      font-size: 0.82rem;
       font-weight: 800;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
     html.dark .deeper-btn { color: #9DD4FF; }
@@ -2402,10 +2516,10 @@
     }
 
     .coverage-gen-btn {
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 800;
-      padding: 0.38rem 0.85rem;
-      min-height: 36px;
+      padding: 0.42rem 0.9rem;
+      min-height: 44px;
       border-radius: var(--radius-pill);
       background: linear-gradient(135deg, #3B9EFF, #1E7FE0);
       color: #FFFFFF;
@@ -2430,7 +2544,7 @@
         background: var(--card);
         border: 1.5px solid var(--border);
         border-radius: 18px;
-        padding: 0.9rem 1rem;
+        padding: 1rem;
       }
       .concept-card {
         padding: 1rem;
@@ -2441,7 +2555,9 @@
       .concept-card .micro-line {
         border: none;
         background: var(--card-tint);
-        padding: 0.85rem 0.9rem;
+        padding: 1rem;
+        font-size: 1rem;
+        line-height: 1.6;
         border-radius: 12px;
       }
       .concept-card .micro-line.example-line {
@@ -4898,24 +5014,24 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
 
         const headerHtml = `
           <div class="concept-header">
-            <div class="concept-title-group">
+            <div class="concept-top-row">
               <div class="concept-meta-row">
                 <span class="card-index-pill">Card ${idx + 1} of ${total}</span>
                 <span class="card-type-pill">${card.kind === 'table' ? '📊 Comparison Table' : escapeHTML(card.cardType)}</span>
               </div>
-              <h4 class="concept-title">${escapeHTML(card.cardTitle)}</h4>
+              <div class="concept-actions">
+                <button type="button" class="deeper-btn" data-action="deeper" data-id="${escapeHTML(mod.id)}" data-idx="${idx}" title="Explain this card even deeper with Capy Tutor">
+                  🔍 Deeper
+                </button>
+                <button type="button" class="listen-btn ${isSpeaking ? 'speaking' : ''}" data-action="listen" data-id="${escapeHTML(mod.id)}" data-idx="${idx}">
+                  ${isSpeaking ? '⏹️ Stop' : '🔊 Listen'}
+                </button>
+                <button type="button" class="gotit-btn ${isDone ? 'checked' : ''}" data-action="gotit" data-id="${escapeHTML(mod.id)}" data-idx="${idx}" aria-pressed="${isDone ? 'true' : 'false'}">
+                  ${isDone ? 'Got it! ✅' : '⬜ Got it!'}
+                </button>
+              </div>
             </div>
-            <div class="concept-actions">
-              <button type="button" class="deeper-btn" data-action="deeper" data-id="${escapeHTML(mod.id)}" data-idx="${idx}" title="Explain this card even deeper with Capy Tutor">
-                🔍 Deeper
-              </button>
-              <button type="button" class="listen-btn ${isSpeaking ? 'speaking' : ''}" data-action="listen" data-id="${escapeHTML(mod.id)}" data-idx="${idx}">
-                ${isSpeaking ? '⏹️ Stop' : '🔊 Listen'}
-              </button>
-              <button type="button" class="gotit-btn ${isDone ? 'checked' : ''}" data-action="gotit" data-id="${escapeHTML(mod.id)}" data-idx="${idx}" aria-pressed="${isDone ? 'true' : 'false'}">
-                ${isDone ? 'Got it! ✅' : '⬜ Got it!'}
-              </button>
-            </div>
+            <h4 class="concept-title">${escapeHTML(card.cardTitle)}</h4>
           </div>
         `;
 
