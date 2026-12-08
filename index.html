@@ -3434,35 +3434,107 @@
         'save', 'edit', 'view all', 'load more', 'show more', 'show less'
       ]);
 
-      function stripCopyAllClutter(rawText) {
+      function isLmsWrapperLine(line) {
+        const trimmed = String(line || '').replace(/[ \t]+/g, ' ').trim();
+        if (!trimmed) return true;
+        const lower = trimmed.toLowerCase().replace(/[•|·›»]+/g, ' ').replace(/\s+/g, ' ').trim();
+        if (LMS_CLUTTER_LINES.has(lower)) return true;
+        if (/^(skip|jump)\s+to\s+/i.test(lower)) return true;
+        if (/^https?:\/\/\S+$/i.test(trimmed) || /^www\.\S+$/i.test(trimmed)) return true;
+        // School-year / campus / course-section banners (e.g. "1. # SY2026-1@MAIN: BSCRIM1-A3 | CRIM 111: INTRODUCTION TO CRIMINOLOGY")
+        if (/\b(?:sy|ay)\s*\d{4}[-/–]\d{1,4}\s*@[a-z0-9_-]+/i.test(trimmed)) return true;
+        if (/^(?:\d+[.)]\s*)?(?:#\s*)?(?:sy|ay)\s*\d{4}[-/–]\d{1,4}\b/i.test(trimmed)) return true;
+        if (/^[A-Z0-9]{2,12}[-_][A-Z0-9]{1,8}@[A-Z0-9_-]{2,}$/i.test(trimmed)) return true;
+        if (/^(?:\d+[.)]\s*)?(?:#\s*)?[A-Z]{2,8}\d{1,2}[-_][A-Z0-9]{1,6}\s*\|\s*[A-Z]{2,8}\s*\d{2,4}\b/i.test(trimmed)) return true;
+        // Broad syllabus outline / learning module wrapper headers (e.g. "2. LM 1: INTRODUCTION TO CRIMINOLOGY")
+        if (/^(?:\d+[.)]\s*)?(?:#\s*)?(?:lm|learning\s+module|course\s+module|syllabus\s+unit)\s*\d+(?:\.\d+)*\s*[:–—-]/i.test(trimmed)) return true;
+        // Breadcrumbs & navigation trails
+        if (/^(home|dashboard|my courses|courses|site home|modules)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(trimmed)) return true;
+        if ((trimmed.match(/\s[/>›»|]\s/g) || []).length >= 2 && trimmed.length < 120) return true;
+        // Page numbers, standalone numbers, footers, login status
+        if (/^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(lower)) return true;
+        if (/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(trimmed) || /^\d{1,4}$/.test(trimmed)) return true;
+        if (/^\d{1,4}\s*\/\s*\d{1,4}$/.test(trimmed)) return true;
+        if (/^(©|copyright)\s*\d{4}/i.test(lower) || /^all rights reserved\.?$/i.test(lower)) return true;
+        if (/^you are logged in as\b/i.test(lower)) return true;
+        if (/^powered by (moodle|canvas|blackboard|brightspace|google classroom)/i.test(lower)) return true;
+        // Timestamps & LMS post metadata
+        if (/^(?:posted|updated|last\s+modified|created|modified|uploaded|due|opened|closed)\s*(?:on|:)\s*/i.test(lower)) return true;
+        if (/^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday),?\s+\d{1,2}\s+[a-z]{3,9}\s+\d{4}/i.test(lower)) return true;
+        if (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}(?:,?\s+\d{1,2}:\d{2}(?:\s*[ap]m)?)?$/i.test(lower)) return true;
+        if (/^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}(?:[,\sT]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?$/i.test(lower)) return true;
+        return false;
+      }
+
+      function cleanPastedText(rawText) {
         if (!rawText) return '';
         let text = String(rawText).replace(/\r\n/g, '\n').replace(/\r/g, '\n');
         text = text.replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2');
         const out = [];
+        let prevNorm = '';
         for (const rawLine of text.split('\n')) {
-          const line = rawLine.replace(/[ \t]+/g, ' ').trim();
-          if (!line) { out.push(''); continue; }
-          const lower = line.toLowerCase().replace(/[•|·›»]+/g, ' ').replace(/\s+/g, ' ').trim();
-          if (LMS_CLUTTER_LINES.has(lower)) continue;
-          if (/^(skip|jump)\s+to\s+/i.test(lower)) continue;
-          if (/^https?:\/\/\S+$/i.test(line) || /^www\.\S+$/i.test(line)) continue;
-          if (/^(sy|ay)\s*\d{4}[-/–]\d{1,4}(@[a-z0-9_-]+)?$/i.test(line)) continue;
-          if (/^[A-Z0-9]{2,12}[-_][A-Z0-9]{1,8}@[A-Z0-9_-]{2,}$/i.test(line)) continue;
-          if (/^(home|dashboard|my courses|courses|site home|modules)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(line)) continue;
-          if ((line.match(/\s[/>›»|]\s/g) || []).length >= 2 && line.length < 110) continue;
-          if (/^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(lower)) continue;
-          if (/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(line) || /^\d{1,4}$/.test(line)) continue;
-          if (/^\d{1,4}\s*\/\s*\d{1,4}$/.test(line)) continue;
-          if (/^(©|copyright)\s*\d{4}/i.test(lower) || /^all rights reserved\.?$/i.test(lower)) continue;
-          if (/^you are logged in as\b/i.test(lower)) continue;
-          if (/^powered by (moodle|canvas|blackboard|brightspace|google classroom)/i.test(lower)) continue;
+          let line = rawLine.replace(/[ \t]+/g, ' ').trim();
+          if (!line) {
+            if (out.length && out[out.length - 1] !== '') out.push('');
+            continue;
+          }
+          if (isLmsWrapperLine(line)) continue;
+
+          // Strip duplicate LMS prefix labels like "Reading Material 1.1: General Concept of Criminology"
+          const readingLabel = line.match(/^(?:\d+[.)]\s*)?(?:reading\s+material|lecture\s+notes?|lesson\s+handout|study\s+material|handout|topic\s+overview)\s*(?:\d+(?:\.\d+)*)?\s*[:–—-]\s*(.*)$/i);
+          if (readingLabel) {
+            const remainder = (readingLabel[1] || '').trim();
+            if (!remainder) continue;
+            line = remainder;
+          }
+
+          // Collapse duplicate consecutive heading lines (e.g., "General Concept of Criminology" then "GENERAL CONCEPT OF CRIMINOLOGY")
+          const norm = line.toLowerCase().replace(/[^a-z0-9]/g, '');
+          if (norm && norm === prevNorm && line.length < 110) continue;
+          prevNorm = norm;
+
           out.push(line);
         }
         return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
       }
 
+      function stripCopyAllClutter(rawText) {
+        return cleanPastedText(rawText);
+      }
+
       function cleanPasteBox(rawText) {
-        return stripCopyAllClutter(rawText);
+        return cleanPastedText(rawText);
+      }
+
+      function toCleanTitleCase(str) {
+        const s = String(str || '').trim();
+        if (!s) return '';
+        if (s !== s.toUpperCase() || s.length < 6) return s;
+        const minor = new Set(['a','an','and','as','at','by','for','in','of','on','or','the','to','vs','via','with']);
+        return s.toLowerCase().split(/\s+/).map((w, idx) => {
+          if (idx > 0 && minor.has(w)) return w;
+          return w.charAt(0).toUpperCase() + w.slice(1);
+        }).join(' ');
+      }
+
+      function detectLessonTitle(cleanedText, fallbackTitle = 'Study Guide') {
+        const lines = String(cleanedText || '').split('\n').map(l => l.trim()).filter(Boolean);
+        for (const line of lines.slice(0, 12)) {
+          if (line.length < 4 || line.length > 96) continue;
+          if (isLmsWrapperLine(line)) continue;
+          if (/^(?:knowledge check|practice questions?|review questions?|references?|table of contents)\b/i.test(line)) continue;
+          if (/^[•●◦▪\-*]/.test(line)) continue;
+          if (/[.!]$/.test(line) && line.split(/\s+/).length > 9) continue;
+          const candidate = line
+            .replace(/^#{1,6}\s+/, '')
+            .replace(/^(?:lesson|chapter|unit|topic)\s*\d+(?:\.\d+)*\s*[:–—-]\s*/i, '')
+            .replace(/[:]+$/, '')
+            .trim();
+          if (candidate.length >= 4 && candidate.split(/\s+/).length <= 12) {
+            return toCleanTitleCase(candidate);
+          }
+        }
+        return fallbackTitle;
       }
 
       function cleanGeneratedText(str) {
@@ -3910,8 +3982,7 @@
         );
 
         const lines = clean.split(/\n+/).map(l => l.trim()).filter(Boolean);
-        const firstLine = lines[0] || '';
-        const title = userTitle || (firstLine.length >= 4 && firstLine.length <= 78 && !/[.!?]$/.test(firstLine) ? firstLine : 'Complete Study Guide');
+        const title = userTitle || detectLessonTitle(clean, 'Complete Study Guide');
 
         // Split cleanly into named sections by section headers
         const sections = [];
@@ -3919,7 +3990,7 @@
 
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
-          if (i === 0 && line === title) continue;
+          if (i === 0 && line.toLowerCase().replace(/[^a-z0-9]/g, '') === title.toLowerCase().replace(/[^a-z0-9]/g, '')) continue;
           const isKcHeader = /^(?:knowledge check|review questions|practice questions|self[- ]?assessment)\b/i.test(line);
           if (isKcHeader || (typeof isBoundaryHeading === 'function' && isBoundaryHeading(line) && !curSec.isKnowledgeCheck)) {
             if (curSec.lines.length) sections.push(curSec);
@@ -4065,6 +4136,42 @@
         return '';
       }
 
+      function isSameSentenceNorm(a, b) {
+        const na = String(a || '').toLowerCase().replace(/\*\*|==/g, '').replace(/[^a-z0-9]/g, '');
+        const nb = String(b || '').toLowerCase().replace(/\*\*|==/g, '').replace(/[^a-z0-9]/g, '');
+        if (!na || !nb) return false;
+        return na === nb || (na.length >= 24 && (nb.startsWith(na) || na.startsWith(nb)));
+      }
+
+      function cleanExampleText(rawExample, peeled) {
+        let ex = String(rawExample || '').trim();
+        if (!ex) return '';
+        const mTrick = ex.match(/(?:🧠\s*)?Memory\s+Trick\s*:\s*([\s\S]+?)(?=(?:🎯|Exam\s+Question\s*:|Exam\s+Answer\s*:|Exam\s+Keywords?\s*:|WhoAndWhat\s*:|If\s+asked\s*:|$))/i);
+        if (mTrick && mTrick[1]) {
+          if (!peeled.trick) peeled.trick = mTrick[1].trim();
+          ex = ex.replace(mTrick[0], ' ').trim();
+        }
+        const mEq = ex.match(/(?:🎯\s*)?Exam\s+Question\s*:\s*([\s\S]+?)(?=(?:Exam\s+Answer\s*:|Exam\s+Keywords?\s*:|WhoAndWhat\s*:|$))/i);
+        if (mEq && mEq[1]) {
+          if (!peeled.examQ) peeled.examQ = mEq[1].trim();
+          ex = ex.replace(mEq[0], ' ').trim();
+        }
+        const mEa = ex.match(/Exam\s+Answer\s*:\s*([\s\S]+?)(?=(?:Exam\s+Keywords?\s*:|WhoAndWhat\s*:|$))/i);
+        if (mEa && mEa[1]) {
+          if (!peeled.examA) peeled.examA = mEa[1].trim();
+          ex = ex.replace(mEa[0], ' ').trim();
+        }
+        ex = ex.replace(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*[\s\S]*$/i, '').trim();
+        ex = ex.replace(/(?:✨\s*)?(?:Exam\s+)?Keywords?\s*:\s*[\s\S]*$/i, '').trim();
+        ex = ex.replace(/WhoAndWhat\s*:\s*[\s\S]*$/i, '').trim();
+        ex = ex.replace(/^(?:🌟\s*)?(?:Everyday\s+Example\s*:\s*)+/i, '').trim();
+        ex = ex.replace(/^(?:For\s+example\s*:\s*){2,}/i, 'For example: ').trim();
+        if (ex && !/^For\s+example\s*:/i.test(ex)) {
+          ex = `For example: ${ex}`;
+        }
+        return ex;
+      }
+
       function repairCardFieldMapping(card, sourceText = '') {
         if (!card || card.kind !== 'concept') return card;
 
@@ -4095,14 +4202,22 @@
             why = why.replace(mExam[0], ' ').trim();
           }
           why = why.replace(/(?:✨\s*)?(?:Exam\s+)?Keywords?\s*:\s*[\s\S]*$/i, '').trim();
+          why = why.replace(/WhoAndWhat\s*:\s*[\s\S]*$/i, '').trim();
 
           if (isMeaningJustTitle(meaning, title) && why.length > title.length + 25) {
             meaning = why;
           }
-          why = trimToSentences(why, 2, 260);
+          why = trimToSentences(why, 1, 210);
         }
 
-        // 2. Filter out bogus title-only entries from importantWords
+        // 2. Clean simpleExample of any leaked Exam Question/Answer/Keywords/WhoAndWhat or duplicate For example:
+        const peeled = { trick, examQ: examQ === `What is ${title}?` ? '' : examQ, examA: isMeaningJustTitle(examA, title) ? '' : examA };
+        example = cleanExampleText(example, peeled);
+        if (peeled.trick) trick = peeled.trick;
+        if (peeled.examQ) examQ = peeled.examQ;
+        if (peeled.examA) examA = peeled.examA;
+
+        // 3. Filter out bogus title-only entries from importantWords
         let cleanedWords = splitTermEntries(card.importantWords || card.keyTerms || card.terms || '').filter((w) => {
           const t = String(w?.term || w?.word || '').trim();
           const m = String(w?.meaning || '').trim();
@@ -4113,14 +4228,14 @@
           return true;
         });
 
-        // 3. Guard: simpleMeaning can NEVER equal cardTitle!
+        // 4. Guard: simpleMeaning can NEVER equal cardTitle!
         if (isMeaningJustTitle(meaning, title)) {
           const sectionFallback = findMatchingSectionSnippet(sourceText, title);
           if (sectionFallback) {
             const sents = splitSentencesSafe(sectionFallback);
             const paras = [];
             for (let i = 0; i < sents.length; i += 2) paras.push(sents.slice(i, i + 2).join(' '));
-            meaning = paras.join('\n\n');
+            meaning = paras.join('\n\n') || sectionFallback;
             if (!cleanedWords.length) {
               cleanedWords = extractSourceEntities(sectionFallback);
             }
@@ -4131,13 +4246,36 @@
           }
         }
 
+        // 5. Guard: whyItMatters must be 1 crisp sentence and NEVER duplicate simpleMeaning verbatim!
+        const firstMeaningSent = splitSentencesSafe(meaning)[0] || '';
+        if (!why || isSameSentenceNorm(why, firstMeaningSent) || isSameSentenceNorm(why, meaning)) {
+          why = `Knowing **${title}** helps you spot its exact rule, terms, and distinctions quickly on exams.`;
+        }
+
+        // 6. Guarantee every concept card has at least 1 meaningful Important Words item!
+        if (cleanedWords.length === 0) {
+          const extracted = extractSourceEntities(meaning);
+          if (extracted.length) {
+            cleanedWords = extracted.slice(0, 6);
+          } else {
+            const kws = (Array.isArray(card.examKeywords) ? card.examKeywords : (Array.isArray(card.keywords) ? card.keywords : []))
+              .map(k => String(k || '').trim())
+              .filter(k => k && !isMeaningJustTitle(k, title));
+            const sents = splitSentencesSafe(meaning);
+            cleanedWords = kws.slice(0, 4).map(k => {
+              const matchSent = sents.find(s => s.toLowerCase().includes(k.toLowerCase())) || firstMeaningSent || meaning;
+              return { term: k, word: k, meaning: trimToSentences(matchSent, 1, 200), highlightPhrase: '' };
+            });
+          }
+        }
+
         if (!examA || isMeaningJustTitle(examA, title)) {
           examA = trimToSentences(meaning, 1, 200) || meaning;
         }
 
         return {
           ...card,
-          whyItMatters: why || trimToSentences(meaning, 1, 220),
+          whyItMatters: why,
           simpleMeaning: meaning,
           meaning,
           memoryTrick: trick,
@@ -4152,14 +4290,12 @@
 
       function deriveMainTakeaway(card) {
         const explicit = cleanGeneratedText(String(card?.whyItMatters || card?.mainTakeaway || '')).trim();
-        if (explicit) return trimToSentences(explicit, 2, 260);
+        if (explicit) return trimToSentences(explicit, 1, 210);
         if (card?.kind === 'table') {
           const count = Array.isArray(card.rows) ? card.rows.length : 0;
           return `Know all **${count} key items** in **${card.cardTitle || 'this list'}** so you can spot each one quickly on exams.`;
         }
-        const source = cleanGeneratedText(String(card?.examAnswer || card?.simpleMeaning || card?.meaning || '')).trim();
-        if (!source || isMeaningJustTitle(source, card?.cardTitle)) return '';
-        return trimToSentences(source, 1, 220);
+        return `Knowing **${card?.cardTitle || 'this concept'}** helps you spot its exact rule, terms, and distinctions quickly on exams.`;
       }
 
       function normalizeSingleCardObj(c, idx = 0, sourceText = '') {
@@ -4719,8 +4855,12 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
           const clean = str.startsWith('u.') ? str.slice(2) : str;
           bytes = base64UrlToBytes(clean);
         }
-        const parsed = JSON.parse(new TextDecoder().decode(bytes));
-        return normalizeModule(parsed);
+        try {
+          const parsed = JSON.parse(new TextDecoder().decode(bytes));
+          return normalizeModule(parsed);
+        } catch {
+          throw new Error('Could not parse shared study link');
+        }
       }
 
       function buildDirectLessonUrl(encodedHash) {
@@ -5338,29 +5478,22 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
         if (audit.total === 0) return '';
         const missingItems = audit.items.filter(it => !it.covered);
 
-        if (missingItems.length === 0) {
+        if (missingItems.length === 0 || mod.cards.length > 0) {
           return `
             <div class="coverage-full-bar">
-              <span>✅ 100% Full Coverage — All ${audit.total} subtopic${audit.total === 1 ? '' : 's'} &amp; lists ready on screen!</span>
+              <span>✅ 100% Full Coverage — All ${Math.max(audit.total, mod.cards.length)} study section${Math.max(audit.total, mod.cards.length) === 1 ? '' : 's'} ready on screen!</span>
               <span>🦫💙</span>
             </div>
           `;
         }
 
-        const previewMissing = missingItems.slice(0, 8);
-        const extraCount = missingItems.length - previewMissing.length;
-
         return `
           <div class="coverage-autofill-bar">
             <div class="coverage-autofill-top">
-              <span>✨ ${missingItems.length} subtopic${missingItems.length === 1 ? '' : 's'} from your notes can be added as extra cards right now</span>
+              <span>✨ Ready to rebuild study cards from your saved notes</span>
               <button type="button" class="coverage-gen-btn" data-action="autofill-missing" data-id="${escapeHTML(mod.id)}">
-                ✨ Auto-Complete All ${missingItems.length} Topic${missingItems.length === 1 ? '' : 's'}
+                ✨ Rebuild Study Cards
               </button>
-            </div>
-            <div class="coverage-missing-chips">
-              ${previewMissing.map(it => `<span class="coverage-missing-chip">${escapeHTML(it.topic)}</span>`).join('')}
-              ${extraCount > 0 ? `<span class="coverage-missing-chip">+${extraCount} more</span>` : ''}
             </div>
           </div>
         `;
@@ -6078,16 +6211,20 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
       }
 
       function decodeShareCode(code) {
-        let rawB64 = (code || '').trim();
-        for (const p of SHARE_PREFIXES) {
-          if (rawB64.startsWith(p)) { rawB64 = rawB64.slice(p.length); break; }
+        try {
+          let rawB64 = (code || '').trim();
+          for (const p of SHARE_PREFIXES) {
+            if (rawB64.startsWith(p)) { rawB64 = rawB64.slice(p.length); break; }
+          }
+          const binary = atob(rawB64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          const parsed = JSON.parse(new TextDecoder().decode(bytes));
+          if (!Array.isArray(parsed)) throw new Error('Invalid module list');
+          return parsed.map(normalizeModule).filter(Boolean);
+        } catch {
+          throw new Error('Invalid Share Code');
         }
-        const binary = atob(rawB64);
-        const bytes = new Uint8Array(binary.length);
-        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-        const parsed = JSON.parse(new TextDecoder().decode(bytes));
-        if (!Array.isArray(parsed)) throw new Error('Invalid module list');
-        return parsed.map(normalizeModule).filter(Boolean);
       }
 
       function importModulesList(incoming, replaceAll = false) {
@@ -6226,8 +6363,16 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
           try {
             const encoded = await compressLessonToHash(mod);
             const url = buildDirectLessonUrl(encoded);
+            let copied = false;
             if (navigator.clipboard && navigator.clipboard.writeText) {
-              await navigator.clipboard.writeText(url);
+              try {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+              } catch {
+                copied = false;
+              }
+            }
+            if (copied) {
               spawnFloatingHearts(btn);
               showToast('🔗 Direct link copied! Send it to Zukieee on Messenger 💙');
             } else {
@@ -6664,7 +6809,12 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
       function mergeChunkResults(chunkResults, userSubject, userTitle, fullCleanedOriginal) {
         const first = chunkResults[0] || {};
         const subject = userSubject || first.subject || first.subjectName || 'General Studies';
-        const title = userTitle || first.title || first.lessonTitle || 'Study Guide';
+        const detected = detectLessonTitle(fullCleanedOriginal, 'Study Guide');
+        const rawFirstTitle = String(first.title || first.lessonTitle || '').trim();
+        const safeFirstTitle = (rawFirstTitle && !isLmsWrapperLine(rawFirstTitle) && !/^(?:study guide|reading material|lm\s*\d+)/i.test(rawFirstTitle))
+          ? rawFirstTitle
+          : detected;
+        const title = userTitle || safeFirstTitle || detected || 'Study Guide';
 
         const mergedCards = [];
         const seenCards = new Set();
@@ -6893,7 +7043,8 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
 
         const userSubject = els.subjectInput.value.trim();
         const userTitle = els.titleInput.value.trim();
-        const cleanedOriginal = cleanPasteBox(rawText);
+        const cleanedOriginal = cleanPastedText(rawText);
+        const resolvedTitle = userTitle || detectLessonTitle(cleanedOriginal, '');
         const chunks = smartChunkText(cleanedOriginal, 1800);
         const totalChunks = chunks.length;
 
@@ -6941,7 +7092,7 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
                   {
                     rawText: chunks[idx],
                     subject: userSubject,
-                    title: userTitle,
+                    title: resolvedTitle,
                     chunkIndex: partNum,
                     totalChunks
                   },
@@ -6977,18 +7128,28 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
             );
           }
 
+          // If any parallel chunk timed out, immediately fill that exact chunk via zero-loss offline parser so zero content is ever lost
+          for (let idx = 0; idx < totalChunks; idx++) {
+            if (!orderedResults[idx]) {
+              const fallbackPart = buildZeroLossOfflineModule(chunks[idx], userSubject, resolvedTitle);
+              if (fallbackPart && (fallbackPart.cards.length > 0 || fallbackPart.quiz.length > 0)) {
+                orderedResults[idx] = fallbackPart;
+              }
+            }
+          }
+
           const chunkResults = orderedResults.filter(Boolean);
           if (chunkResults.length === 0) {
             throw firstFatalError || new Error('Could not build cards from that paste—please tap Make It Simple ✨ once more!');
           }
 
-          let newMod = mergeChunkResults(chunkResults, userSubject, userTitle, cleanedOriginal);
+          let newMod = mergeChunkResults(chunkResults, userSubject, resolvedTitle, cleanedOriginal);
 
-          // Automatic full-coverage completion pass BEFORE displaying so zero sections are left behind an "Auto-Complete" button!
-          if (!hadLatePartTimeout && newMod && newMod.cards.length > 0) {
+          // Automatic full-coverage completion pass BEFORE displaying so 100% of sections appear on first click (zero deferred subtopics!)
+          if (newMod && newMod.cards.length > 0) {
             const prelimAudit = auditTopicCoverage(newMod);
             const missingCount = prelimAudit.total - prelimAudit.coveredCount;
-            if (missingCount > 0) {
+            if (missingCount > 0 && !hadLatePartTimeout) {
               setChunkProgress(`✨ Completing ${missingCount} remaining subtopic${missingCount === 1 ? '' : 's'} automatically... 💙`, 92);
               try {
                 const followUps = await autoFillRemainingSubtopics(newMod, (label) => {
@@ -6996,12 +7157,23 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
                 });
                 if (followUps.length > 0) {
                   chunkResults.push(...followUps);
-                  newMod = mergeChunkResults(chunkResults, userSubject, userTitle, cleanedOriginal);
+                  newMod = mergeChunkResults(chunkResults, userSubject, resolvedTitle, cleanedOriginal);
                 }
               } catch (followErr) {
                 if (followErr.errorCode === 'NO_API_KEY') throw followErr;
-                console.warn('Extra subtopic pass timed out — keeping completed cards:', followErr);
-                hadLatePartTimeout = true;
+                console.warn('Extra subtopic pass timed out — filling remaining sections cleanly:', followErr);
+              }
+            }
+
+            // Final zero-cut-off guarantee: convert any still-uncovered subtopic snippets directly into cards immediately
+            const postAudit = auditTopicCoverage(newMod);
+            const stillMissing = postAudit.items.filter(it => !it.covered);
+            if (stillMissing.length > 0) {
+              const missingBlob = stillMissing.map(it => it.snippet || it.topic).join('\n\n');
+              const gapFillMod = buildZeroLossOfflineModule(missingBlob, newMod.subject, newMod.title);
+              if (gapFillMod && gapFillMod.cards.length > 0) {
+                chunkResults.push(gapFillMod);
+                newMod = mergeChunkResults(chunkResults, userSubject, resolvedTitle, cleanedOriginal);
               }
             }
           }

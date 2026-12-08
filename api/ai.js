@@ -5,6 +5,12 @@ import { handler } from '../netlify/functions/ai.js';
 
 export default async function vercelAiHandler(req, res) {
   try {
+    if (String(req.method || '').toUpperCase() === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      return res.status(204).end();
+    }
+
     const rawBody = typeof req.body === 'string'
       ? req.body
       : (req.body ? JSON.stringify(req.body) : '');

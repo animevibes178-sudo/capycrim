@@ -30,35 +30,103 @@ const LMS_CLUTTER_EXACT = new Set([
   'save', 'edit', 'view all', 'load more', 'show more', 'show less'
 ]);
 
+function isLmsWrapperLine(line) {
+  const trimmed = String(line || '').replace(/[ \t]+/g, ' ').trim();
+  if (!trimmed) return true;
+  const lower = trimmed.toLowerCase().replace(/[•|·›»]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (LMS_CLUTTER_EXACT.has(lower)) return true;
+  if (/^(skip|jump)\s+to\s+/i.test(lower)) return true;
+  if (/^https?:\/\/\S+$/i.test(trimmed) || /^www\.\S+$/i.test(trimmed)) return true;
+  // School-year / campus / course-section banners (e.g., "1. # SY2026-1@MAIN: BSCRIM1-A3 | CRIM 111: INTRODUCTION TO CRIMINOLOGY")
+  if (/\b(?:sy|ay)\s*\d{4}[-/–]\d{1,4}\s*@[a-z0-9_-]+/i.test(trimmed)) return true;
+  if (/^(?:\d+[.)]\s*)?(?:#\s*)?(?:sy|ay)\s*\d{4}[-/–]\d{1,4}\b/i.test(trimmed)) return true;
+  if (/^[A-Z0-9]{2,12}[-_][A-Z0-9]{1,8}@[A-Z0-9_-]{2,}$/i.test(trimmed)) return true;
+  if (/^(?:\d+[.)]\s*)?(?:#\s*)?[A-Z]{2,8}\d{1,2}[-_][A-Z0-9]{1,6}\s*\|\s*[A-Z]{2,8}\s*\d{2,4}\b/i.test(trimmed)) return true;
+  // Broad syllabus outline / learning module wrapper headers (e.g., "2. LM 1: INTRODUCTION TO CRIMINOLOGY")
+  if (/^(?:\d+[.)]\s*)?(?:#\s*)?(?:lm|learning\s+module|course\s+module|syllabus\s+unit)\s*\d+(?:\.\d+)*\s*[:–—-]/i.test(trimmed)) return true;
+  // Breadcrumbs & navigation trails
+  if (/^(home|dashboard|my courses|courses|site home|modules)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(trimmed)) return true;
+  if ((trimmed.match(/\s[/>›»|]\s/g) || []).length >= 2 && trimmed.length < 120) return true;
+  // Page numbers, standalone numbers, footers, login status
+  if (/^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(lower)) return true;
+  if (/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(trimmed)) return true;
+  if (/^\d{1,4}\s*\/\s*\d{1,4}$/.test(trimmed)) return true;
+  if (/^\d{1,4}$/.test(trimmed)) return true;
+  if (/^(©|copyright)\s*\d{4}/i.test(lower)) return true;
+  if (/^all rights reserved\.?$/i.test(lower)) return true;
+  if (/^you are logged in as\b/i.test(lower)) return true;
+  if (/^powered by (moodle|canvas|blackboard|brightspace|google classroom)/i.test(lower)) return true;
+  // Timestamps & LMS post metadata
+  if (/^(?:posted|updated|last\s+modified|created|modified|uploaded|due|opened|closed)\s*(?:on|:)\s*/i.test(lower)) return true;
+  if (/^(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday),?\s+\d{1,2}\s+[a-z]{3,9}\s+\d{4}/i.test(lower)) return true;
+  if (/^(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2},?\s+\d{4}(?:,?\s+\d{1,2}:\d{2}(?:\s*[ap]m)?)?$/i.test(lower)) return true;
+  if (/^\d{1,4}[-/]\d{1,2}[-/]\d{1,4}(?:[,\sT]+\d{1,2}:\d{2}(?::\d{2})?(?:\s*[ap]m)?)?$/i.test(lower)) return true;
+  return false;
+}
+
 function stripLmsClutter(rawText) {
   if (!rawText || typeof rawText !== 'string') return '';
   let text = rawText.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
   text = text.replace(/([A-Za-z])-\s*\n\s*([a-z])/g, '$1$2');
 
   const kept = [];
+  let prevNorm = '';
   for (const rawLine of text.split('\n')) {
-    const line = rawLine.replace(/[ \t]+/g, ' ').trim();
-    if (!line) { kept.push(''); continue; }
-    const lower = line.toLowerCase().replace(/[•|·›»]+/g, ' ').replace(/\s+/g, ' ').trim();
-    if (LMS_CLUTTER_EXACT.has(lower)) continue;
-    if (/^(skip|jump)\s+to\s+/i.test(lower)) continue;
-    if (/^https?:\/\/\S+$/i.test(line) || /^www\.\S+$/i.test(line)) continue;
-    if (/^(sy|ay)\s*\d{4}[-/–]\d{1,4}(@[a-z0-9_-]+)?$/i.test(line)) continue;
-    if (/^[A-Z0-9]{2,12}[-_][A-Z0-9]{1,8}@[A-Z0-9_-]{2,}$/i.test(line)) continue;
-    if (/^(home|dashboard|my courses|courses|site home|modules)\s*([/>›»|]\s*[^/>›»|]+)+$/i.test(line)) continue;
-    if ((line.match(/\s[/>›»|]\s/g) || []).length >= 2 && line.length < 110) continue;
-    if (/^page\s+\d+(\s*(of|\/)\s*\d+)?$/i.test(lower)) continue;
-    if (/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(line)) continue;
-    if (/^\d{1,4}\s*\/\s*\d{1,4}$/.test(line)) continue;
-    if (/^\d{1,4}$/.test(line)) continue;
-    if (/^(©|copyright)\s*\d{4}/i.test(lower)) continue;
-    if (/^all rights reserved\.?$/i.test(lower)) continue;
-    if (/^you are logged in as\b/i.test(lower)) continue;
-    if (/^powered by (moodle|canvas|blackboard|brightspace|google classroom)/i.test(lower)) continue;
+    let line = rawLine.replace(/[ \t]+/g, ' ').trim();
+    if (!line) {
+      if (kept.length && kept[kept.length - 1] !== '') kept.push('');
+      continue;
+    }
+    if (isLmsWrapperLine(line)) continue;
+
+    // Strip duplicate LMS prefix labels like "Reading Material 1.1: General Concept of Criminology"
+    const readingLabel = line.match(/^(?:\d+[.)]\s*)?(?:reading\s+material|lecture\s+notes?|lesson\s+handout|study\s+material|handout|topic\s+overview)\s*(?:\d+(?:\.\d+)*)?\s*[:–—-]\s*(.*)$/i);
+    if (readingLabel) {
+      const remainder = (readingLabel[1] || '').trim();
+      if (!remainder) continue;
+      line = remainder;
+    }
+
+    // Deduplicate immediately repeated heading lines (e.g. "General Concept of Criminology" followed by "GENERAL CONCEPT OF CRIMINOLOGY")
+    const norm = line.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (norm && norm === prevNorm && line.length < 110) continue;
+    prevNorm = norm;
+
     kept.push(line);
   }
 
   return kept.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function toCleanTitleCase(str) {
+  const s = String(str || '').trim();
+  if (!s) return '';
+  if (s !== s.toUpperCase() || s.length < 6) return s;
+  const minor = new Set(['a','an','and','as','at','by','for','in','of','on','or','the','to','vs','via','with']);
+  return s.toLowerCase().split(/\s+/).map((w, idx) => {
+    if (idx > 0 && minor.has(w)) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join(' ');
+}
+
+function detectLessonTitle(cleanedText, fallbackTitle = 'Study Guide') {
+  const lines = String(cleanedText || '').split('\n').map(l => l.trim()).filter(Boolean);
+  for (const line of lines.slice(0, 12)) {
+    if (line.length < 4 || line.length > 96) continue;
+    if (isLmsWrapperLine(line)) continue;
+    if (/^(?:knowledge check|practice questions?|review questions?|references?|table of contents)\b/i.test(line)) continue;
+    if (/^[•●◦▪\-*]/.test(line)) continue;
+    if (/[.!]$/.test(line) && line.split(/\s+/).length > 9) continue;
+    const candidate = line
+      .replace(/^#{1,6}\s+/, '')
+      .replace(/^(?:lesson|chapter|unit|topic)\s*\d+(?:\.\d+)*\s*[:–—-]\s*/i, '')
+      .replace(/[:]+$/, '')
+      .trim();
+    if (candidate.length >= 4 && candidate.split(/\s+/).length <= 12) {
+      return toCleanTitleCase(candidate);
+    }
+  }
+  return fallbackTitle;
 }
 
 function cleanGeneratedText(str) {
@@ -715,6 +783,44 @@ function isMeaningJustTitle(meaning, title) {
   return m === t || (m.length <= t.length + 10 && (m.includes(t) || t.includes(m)));
 }
 
+function isSameSentenceNorm(a, b) {
+  const na = String(a || '').toLowerCase().replace(/\*\*|==/g, '').replace(/[^a-z0-9]/g, '');
+  const nb = String(b || '').toLowerCase().replace(/\*\*|==/g, '').replace(/[^a-z0-9]/g, '');
+  if (!na || !nb) return false;
+  return na === nb || (na.length >= 24 && (nb.startsWith(na) || na.startsWith(nb)));
+}
+
+function cleanExampleText(rawExample, peeled) {
+  let ex = String(rawExample || '').trim();
+  if (!ex) return '';
+  // Peel out leaked Exam Question / Exam Answer / Exam Keywords / WhoAndWhat / Memory Trick tails
+  const mTrick = ex.match(/(?:🧠\s*)?Memory\s+Trick\s*:\s*([\s\S]+?)(?=(?:🎯|Exam\s+Question\s*:|Exam\s+Answer\s*:|Exam\s+Keywords?\s*:|WhoAndWhat\s*:|If\s+asked\s*:|$))/i);
+  if (mTrick && mTrick[1]) {
+    if (!peeled.trick) peeled.trick = mTrick[1].trim();
+    ex = ex.replace(mTrick[0], ' ').trim();
+  }
+  const mEq = ex.match(/(?:🎯\s*)?Exam\s+Question\s*:\s*([\s\S]+?)(?=(?:Exam\s+Answer\s*:|Exam\s+Keywords?\s*:|WhoAndWhat\s*:|$))/i);
+  if (mEq && mEq[1]) {
+    if (!peeled.examQ) peeled.examQ = mEq[1].trim();
+    ex = ex.replace(mEq[0], ' ').trim();
+  }
+  const mEa = ex.match(/Exam\s+Answer\s*:\s*([\s\S]+?)(?=(?:Exam\s+Keywords?\s*:|WhoAndWhat\s*:|$))/i);
+  if (mEa && mEa[1]) {
+    if (!peeled.examA) peeled.examA = mEa[1].trim();
+    ex = ex.replace(mEa[0], ' ').trim();
+  }
+  ex = ex.replace(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*[\s\S]*$/i, '').trim();
+  ex = ex.replace(/(?:✨\s*)?(?:Exam\s+)?Keywords?\s*:\s*[\s\S]*$/i, '').trim();
+  ex = ex.replace(/WhoAndWhat\s*:\s*[\s\S]*$/i, '').trim();
+  // Collapse repeated "For example:" / "Everyday Example:" prefixes
+  ex = ex.replace(/^(?:🌟\s*)?(?:Everyday\s+Example\s*:\s*)+/i, '').trim();
+  ex = ex.replace(/^(?:For\s+example\s*:\s*){2,}/i, 'For example: ').trim();
+  if (ex && !/^For\s+example\s*:/i.test(ex)) {
+    ex = `For example: ${ex}`;
+  }
+  return ex;
+}
+
 function repairCardFieldMapping(card, sourceText = '') {
   if (!card || card.kind !== 'concept') return card;
 
@@ -737,26 +843,32 @@ function repairCardFieldMapping(card, sourceText = '') {
     };
     extractAndStrip(/(?:🧠\s*)?Memory\s+Trick\s*:\s*([\s\S]+?)(?=(?:🌟|For\s+example\s*:|🎯|Exam\s+Cue\s*:|If\s+asked\s*:|🔑|Important\s+Words\s*:|$))/i, (v) => { if (!trick) trick = v; });
     extractAndStrip(/(?:🌟\s*)?(?:Everyday\s+Example\s*:\s*)?(For\s+example\s*:[\s\S]+?)(?=(?:🧠|Memory\s+Trick\s*:|🎯|Exam\s+Cue\s*:|If\s+asked\s*:|🔑|Important\s+Words\s*:|$))/i, (v) => { if (!example) example = v; });
-    extractAndStrip(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*["“]?([^"”→\n]+)["”]?\s*(?:→|->)\s*(?:Answer\s*:\s*)?([\s\S]+?)(?=(?:✨|Keywords\s*:|$))/i, (q) => {
-      const fullMatch = why.match(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*["“]?([^"”→\n]+)["”]?\s*(?:→|->)\s*(?:Answer\s*:\s*)?([\s\S]+?)(?=(?:✨|Keywords\s*:|$))/i);
-      if (fullMatch) {
-        if (!examQ || examQ === `What is ${title}?`) examQ = fullMatch[1].trim();
-        if (!examA || isMeaningJustTitle(examA, title)) examA = fullMatch[2].trim();
-      }
-    });
-    // Strip leaked "Keywords:" tail from whyItMatters
+    const fullExamMatch = why.match(/(?:🎯\s*)?(?:Exam\s+Cue\s*:\s*)?If\s+asked\s*:\s*["“]?([^"”→\n]+)["”]?\s*(?:→|->)\s*(?:Answer\s*:\s*)?([\s\S]+?)(?=(?:✨|Keywords?\s*:|$))/i);
+    if (fullExamMatch) {
+      if (!examQ || examQ === `What is ${title}?`) examQ = fullExamMatch[1].trim();
+      if (!examA || isMeaningJustTitle(examA, title)) examA = fullExamMatch[2].trim();
+      why = why.replace(fullExamMatch[0], ' ').trim();
+    }
     why = why.replace(/(?:✨\s*)?(?:Exam\s+)?Keywords?\s*:\s*[\s\S]*$/i, '').trim();
+    why = why.replace(/WhoAndWhat\s*:\s*[\s\S]*$/i, '').trim();
 
     // If simpleMeaning was empty or just repeated the title, rescue the rich body from whyItMatters!
     if (isMeaningJustTitle(meaning, title) && why.length > title.length + 25) {
       meaning = why;
     }
 
-    // Keep whyItMatters strictly to 1–2 concise sentences!
-    why = trimToSentences(why, 2, 260);
+    // Keep whyItMatters strictly to 1 crisp exam-relevance sentence!
+    why = trimToSentences(why, 1, 210);
   }
 
-  // 2. Guard: simpleMeaning can NEVER equal cardTitle!
+  // 2. Clean simpleExample of any leaked labels (Exam Question/Answer/Keywords/WhoAndWhat/duplicate For example:)
+  const peeled = { trick, examQ: examQ === `What is ${title}?` ? '' : examQ, examA: isMeaningJustTitle(examA, title) ? '' : examA };
+  example = cleanExampleText(example, peeled);
+  if (peeled.trick) trick = peeled.trick;
+  if (peeled.examQ) examQ = peeled.examQ;
+  if (peeled.examA) examA = peeled.examA;
+
+  // 3. Guard: simpleMeaning can NEVER equal cardTitle!
   if (isMeaningJustTitle(meaning, title)) {
     const wordsMeanings = (card.importantWords || [])
       .filter(w => w && w.meaning && !/^key term to remember/i.test(w.meaning))
@@ -775,7 +887,13 @@ function repairCardFieldMapping(card, sourceText = '') {
     }
   }
 
-  // 3. Guard: never leave just the card title as a bogus Important Words entry
+  // 4. Guard: whyItMatters must NEVER duplicate simpleMeaning verbatim!
+  const firstMeaningSent = splitSentencesSafe(meaning)[0] || '';
+  if (!why || isSameSentenceNorm(why, firstMeaningSent) || isSameSentenceNorm(why, meaning)) {
+    why = `Knowing **${title}** helps you spot its exact rule, terms, and distinctions quickly on exams.`;
+  }
+
+  // 5. Guard: never leave just the card title as a bogus Important Words entry — and ALWAYS populate at least 1 real item!
   let cleanedWords = (Array.isArray(card.importantWords) ? card.importantWords : []).filter((w) => {
     const t = String(w?.term || w?.word || '').trim();
     const m = String(w?.meaning || '').trim();
@@ -786,13 +904,29 @@ function repairCardFieldMapping(card, sourceText = '') {
     return true;
   });
 
+  if (cleanedWords.length === 0) {
+    const extracted = extractSourceEntities(meaning);
+    if (extracted.length) {
+      cleanedWords = extracted.slice(0, 6);
+    } else {
+      const kws = (Array.isArray(card.examKeywords) ? card.examKeywords : (Array.isArray(card.keywords) ? card.keywords : []))
+        .map(k => String(k || '').trim())
+        .filter(k => k && !isMeaningJustTitle(k, title));
+      const sents = splitSentencesSafe(meaning);
+      cleanedWords = kws.slice(0, 4).map(k => {
+        const matchSent = sents.find(s => s.toLowerCase().includes(k.toLowerCase())) || firstMeaningSent || meaning;
+        return { term: k, word: k, meaning: trimToSentences(matchSent, 1, 200), highlightPhrase: '' };
+      });
+    }
+  }
+
   if (!examA || isMeaningJustTitle(examA, title)) {
     examA = trimToSentences(meaning, 1, 200) || meaning;
   }
 
   return {
     ...card,
-    whyItMatters: why || trimToSentences(meaning, 1, 220),
+    whyItMatters: why,
     simpleMeaning: meaning,
     meaning,
     memoryTrick: trick,
@@ -899,6 +1033,7 @@ async function handleSimplify(body, backupKey) {
   }
 
   const cleanedText = stripLmsClutter(rawText);
+  const detectedTitle = detectLessonTitle(cleanedText, 'Study Guide');
   const preferredSubject = String(body.subject || '').trim();
   const preferredTitle = String(body.title || '').trim();
   const chunkIndex = Number(body.chunkIndex) || 1;
@@ -933,11 +1068,11 @@ Formatting Rules:
    - kind="concept":
      * cardTitle: clear natural title (e.g. "What is Criminology?", "Origin of the Word Criminology")
      * cardType: "Definition", "Etymology", "Who & What", "Law / Rule", "Formula", or "Concept"
-     * whyItMatters: STRICTLY 1–2 short sentences ONLY explaining why this section matters for exams. NEVER append explanations, memory tricks, examples, exam Q&As, or keywords here!
+     * whyItMatters: STRICTLY 1 crisp sentence explaining why this section matters for exams. NEVER copy simpleMeaning verbatim and NEVER append explanations, memory tricks, examples, exam Q&As, or keywords here!
      * simpleMeaning: REQUIRED! Complete, easy-to-understand plain-English explanation covering 100% of the facts in this section, formatted into short 2-sentence paragraphs separated by \\n\\n with **sky-blue** and ==warm-amber== highlights. NEVER put just the card title here!
-     * importantWords: REQUIRED! Array of { term, meaning, highlightPhrase } objects containing EVERY SINGLE author, law, Latin/Greek root, legal term, view, division, perspective, or sub-area in this section (e.g. Walsh (2012), Edwin Sutherland & Donald Cressey, Siegel (2016), Dolo, Culpa, Consensus View, Conflict View, Interactionist View, Paul Topinard (1889), Crimen, Logia, Sociology of Law, Criminal Etiology, Penology, etc.). NEVER put just the card title here and NEVER merge multiple terms into one item!
+     * importantWords: REQUIRED on EVERY concept card! Array of { term, meaning, highlightPhrase } objects containing EVERY SINGLE author, law, Latin/Greek root, legal term, view, division, perspective, or sub-area in this section (e.g. Walsh (2012), Edwin Sutherland & Donald Cressey, Siegel (2016), Dolo, Culpa, Consensus View, Conflict View, Interactionist View, Paul Topinard (1889), Crimen, Logia, Sociology of Law, Criminal Etiology, Penology, etc.). NEVER put just the card title here and NEVER merge multiple terms into one item!
      * memoryTrick: 1 short catchy memory cue ONLY (keep separate from whyItMatters).
-     * simpleExample: 1 short concrete everyday example starting with "For example: ..." ONLY (keep separate from whyItMatters).
+     * simpleExample: 1 short concrete everyday example starting with "For example: ..." ONLY — NEVER include Exam Question, Exam Answer, Exam Keywords, WhoAndWhat, or repeated "For example:" labels!
      * examQuestion: crisp likely exam question
      * examAnswer: direct 1-line exam answer using ONLY source facts
      * examKeywords: 2–6 trigger words/names/laws/years from the text
@@ -1031,11 +1166,12 @@ ${cleanedText.slice(0, 18000)}`;
             kind: { type: 'STRING', enum: ['concept', 'table'] },
             cardTitle: { type: 'STRING', description: 'Short section/concept title only.' },
             cardType: { type: 'STRING' },
-            whyItMatters: { type: 'STRING', description: 'STRICTLY 1-2 short sentences ONLY on why this matters for exams. Never include examples, memory tricks, or exam Q&As.' },
+            whyItMatters: { type: 'STRING', description: 'STRICTLY 1 crisp exam-relevance sentence ONLY. Never duplicate simpleMeaning verbatim and never include examples, memory tricks, or exam Q&As.' },
             simpleMeaning: { type: 'STRING', description: 'REQUIRED complete plain-English explanation of all facts in this section in short 2-sentence paragraphs separated by \\n\\n. Never just the card title.' },
             importantWords: {
               type: 'ARRAY',
-              description: 'Every single author, law, root word, legal term, view, division, perspective, or sub-area in this section. Never just the card title.',
+              minItems: 1,
+              description: 'REQUIRED on every concept card: every single author, law, root word, legal term, view, division, perspective, or sub-area in this section. Never just the card title.',
               items: {
                 type: 'OBJECT',
                 properties: {
@@ -1047,7 +1183,7 @@ ${cleanedText.slice(0, 18000)}`;
               }
             },
             memoryTrick: { type: 'STRING', description: '1 short catchy memory cue only.' },
-            simpleExample: { type: 'STRING', description: '1 short concrete real-life example starting with For example: only.' },
+            simpleExample: { type: 'STRING', description: '1 short concrete real-life example starting with For example: only. Never include Exam Question, Exam Answer, Exam Keywords, or WhoAndWhat.' },
             examKeywords: { type: 'ARRAY', items: { type: 'STRING' } },
             whoAndWhat: { type: 'STRING' },
             examQuestion: { type: 'STRING' },
@@ -1185,9 +1321,13 @@ ${cleanedText.slice(0, 16000)}`;
   normalizedCards = ensureAllSourceEntitiesCaptured(cleanedText, normalizedCards);
 
   const cs = parsed?.cheatSheet && typeof parsed.cheatSheet === 'object' ? parsed.cheatSheet : {};
+  const rawAiTitle = String(parsed.lessonTitle || parsed.title || '').trim();
+  const safeAiTitle = (rawAiTitle && !isLmsWrapperLine(rawAiTitle) && !/^(?:study guide|reading material|lm\s*\d+)/i.test(rawAiTitle))
+    ? rawAiTitle
+    : detectedTitle;
   const sanitizedResult = sanitizeResultStrings({
     subject: preferredSubject || parsed.subjectName || parsed.subject || 'General Studies',
-    title: preferredTitle || parsed.lessonTitle || parsed.title || 'Study Guide',
+    title: preferredTitle || safeAiTitle || detectedTitle || 'Study Guide',
     overallSummary: parsed.overallSummary || '',
     cheatSheet: {
       scholars: Array.isArray(cs.scholars) ? cs.scholars : [],
