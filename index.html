@@ -544,6 +544,13 @@
       padding: 0.9rem 1.1rem;
       margin-bottom: 1rem;
       box-shadow: var(--shadow-sm);
+      cursor: pointer;
+      transition: border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+    }
+
+    .progress-card:hover {
+      border-color: var(--accent);
+      box-shadow: var(--shadow-md);
     }
 
     .progress-header {
@@ -552,9 +559,41 @@
       justify-content: space-between;
       gap: 0.6rem;
       flex-wrap: wrap;
-      margin-bottom: 0.5rem;
+      margin-bottom: 0.55rem;
       font-size: 0.88rem;
       font-weight: 700;
+    }
+
+    .progress-comfy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-height: 44px;
+      padding: 0.38rem 0.85rem;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      border: 1.5px solid var(--border-strong);
+      color: var(--accent-dark);
+      font-size: 0.84rem;
+      font-weight: 800;
+      cursor: pointer;
+      max-width: 100%;
+      text-align: left;
+      transition: background-color var(--transition), border-color var(--transition), transform var(--transition);
+    }
+
+    .progress-comfy-pill:hover {
+      background: color-mix(in srgb, var(--accent) 18%, var(--accent-soft));
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .progress-comfy-pill:active {
+      transform: scale(0.98);
+    }
+
+    html.dark .progress-comfy-pill {
+      color: #AED9FF;
     }
 
     .progress-track {
@@ -750,7 +789,13 @@
       padding: 1.25rem;
       box-shadow: var(--shadow-sm);
       overflow-x: hidden;
+      scroll-margin-top: 84px;
       transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .lesson-card.jump-highlight {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(59, 158, 255, 0.24), var(--shadow-md);
     }
 
     @media (min-width: 640px) {
@@ -839,13 +884,13 @@
       display: inline-flex;
       align-items: center;
       gap: 0.35rem;
-      padding: 0.4rem 0.82rem;
-      min-height: 40px;
+      padding: 0.42rem 0.9rem;
+      min-height: 44px;
       border-radius: var(--radius-pill);
       border: 1.5px solid var(--border-strong);
       background: var(--card-tint);
       color: var(--text-soft);
-      font-size: 0.82rem;
+      font-size: 0.84rem;
       font-weight: 800;
     }
 
@@ -857,14 +902,14 @@
     }
 
     .icon-del-btn {
-      width: 38px;
-      height: 38px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       border: 1.5px solid var(--border);
       color: var(--text-muted);
       display: grid;
       place-items: center;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
     }
 
     .icon-del-btn:hover {
@@ -884,6 +929,7 @@
 
     .cheatsheet-toggle {
       width: 100%;
+      min-height: 44px;
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -952,12 +998,12 @@
     }
 
     .mode-switch-btn {
-      padding: 0.34rem 0.76rem;
+      padding: 0.4rem 0.78rem;
       border-radius: var(--radius-pill);
-      font-size: 0.78rem;
+      font-size: 0.8rem;
       font-weight: 800;
       color: var(--text-soft);
-      min-height: 34px;
+      min-height: 44px;
     }
 
     .mode-switch-btn.active {
@@ -1070,13 +1116,13 @@
       display: inline-flex;
       align-items: center;
       gap: 0.28rem;
-      min-height: 38px;
-      padding: 0.32rem 0.76rem;
+      min-height: 44px;
+      padding: 0.4rem 0.85rem;
       border-radius: var(--radius-pill);
       background: var(--card);
       border: 1.5px solid var(--border-strong);
       color: var(--text-soft);
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       font-weight: 800;
     }
 
@@ -1380,14 +1426,14 @@
     .recall-q { font-size: 0.84rem; font-weight: 700; color: var(--text); flex: 1; min-width: 180px; }
 
     .recall-reveal-btn {
-      font-size: 0.76rem;
+      font-size: 0.8rem;
       font-weight: 800;
-      padding: 0.28rem 0.7rem;
+      padding: 0.36rem 0.82rem;
       border-radius: var(--radius-pill);
       background: var(--card);
       border: 1.5px solid var(--border-strong);
       color: var(--accent-dark);
-      min-height: 34px;
+      min-height: 44px;
     }
 
     html.dark .recall-reveal-btn { color: #9DD4FF; }
@@ -1440,6 +1486,22 @@
       flex-wrap: wrap;
       padding-top: 0.85rem;
       border-top: 1.5px dashed var(--border);
+    }
+
+    .lesson-footer .btn,
+    .lesson-footer .peek-toggle,
+    .focus-nav .btn {
+      min-height: 44px;
+    }
+
+    @media (max-width: 420px) {
+      .lesson-card { padding: 1rem; }
+      .concept-card { padding: 1rem; }
+      .concept-title-group { min-width: 0; }
+      .mini-progress-inline { min-width: 0; justify-content: flex-start; }
+      .recall-q { min-width: 0; }
+      .mode-switch { width: 100%; }
+      .mode-switch-btn { flex: 1; text-align: center; justify-content: center; }
     }
 
     .lesson-footer-right {
@@ -1803,8 +1865,8 @@
     .modal-title { font-size: 1.25rem; font-weight: 700; }
 
     .modal-close {
-      width: 38px;
-      height: 38px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
       background: var(--bg-soft);
       color: var(--text-soft);
@@ -1813,6 +1875,185 @@
       display: grid;
       place-items: center;
       flex-shrink: 0;
+    }
+
+    /* Mobile-Friendly 💙 Saved Topics Slide-Up Sheet / Modal */
+    .saved-sheet-backdrop {
+      align-items: flex-end;
+      padding: 0;
+    }
+
+    .saved-sheet-modal {
+      width: 100%;
+      max-width: 100%;
+      max-height: 82vh;
+      border-radius: 24px 24px 0 0;
+      padding: 0 1.05rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+      overflow-x: hidden;
+      animation: sheetSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .saved-sheet-handle {
+      width: 42px;
+      height: 5px;
+      border-radius: var(--radius-pill);
+      background: var(--border-strong);
+      margin: 0.65rem auto 0;
+    }
+
+    @keyframes sheetSlideUp {
+      from { opacity: 0; transform: translateY(32px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (min-width: 640px) {
+      .saved-sheet-backdrop {
+        align-items: center;
+        padding: 0.9rem;
+      }
+      .saved-sheet-modal {
+        width: 94vw;
+        max-width: 35rem;
+        max-height: 84vh;
+        border-radius: 24px;
+        padding: 0 1.4rem 1.4rem;
+        animation: modalPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .saved-sheet-handle { display: none; }
+    }
+
+    .saved-sheet-sub {
+      font-size: 0.84rem;
+      color: var(--text-soft);
+      margin: -0.3rem 0 0.85rem;
+      line-height: 1.5;
+    }
+
+    .saved-topics-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+    }
+
+    .saved-topic-item {
+      width: 100%;
+      min-height: 68px;
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      text-align: left;
+      padding: 0.9rem 1rem;
+      border-radius: 18px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition), transform var(--transition);
+    }
+
+    .saved-topic-item:hover {
+      border-color: var(--accent);
+      background: var(--card-tint);
+      transform: translateY(-1px);
+    }
+
+    .saved-topic-item:active {
+      transform: scale(0.99);
+    }
+
+    .saved-topic-item.is-comfy {
+      border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+      background: color-mix(in srgb, var(--accent-soft) 35%, var(--card));
+    }
+
+    .saved-topic-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .saved-topic-badges {
+      display: flex;
+      align-items: center;
+      gap: 0.38rem;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .saved-comfy-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.22rem;
+      padding: 0.18rem 0.6rem;
+      border-radius: var(--radius-pill);
+      background: linear-gradient(135deg, #3B9EFF, #1E7FE0);
+      color: #FFFFFF;
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+
+    .saved-pct-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.18rem 0.58rem;
+      border-radius: var(--radius-pill);
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      font-size: 0.72rem;
+      font-weight: 800;
+    }
+
+    .saved-recent-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.16rem 0.55rem;
+      border-radius: var(--radius-pill);
+      background: var(--success-bg);
+      color: var(--success);
+      font-size: 0.7rem;
+      font-weight: 800;
+    }
+
+    .saved-topic-title {
+      font-size: 1rem;
+      font-weight: 800;
+      line-height: 1.35;
+      color: var(--text);
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .saved-topic-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-soft);
+    }
+
+    .saved-topic-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-shrink: 0;
+    }
+
+    .saved-empty-note {
+      text-align: center;
+      padding: 1.5rem 1rem;
+      color: var(--text-soft);
+      font-size: 0.92rem;
+      line-height: 1.55;
+      background: var(--card-tint);
+      border: 1.5px dashed var(--border-strong);
+      border-radius: 18px;
     }
 
     .modal-close:hover { background: var(--accent-soft); color: var(--text); }
@@ -2350,10 +2591,10 @@
     </section>
 
     <!-- Gentle Progress Bar -->
-    <section id="progressSection" class="progress-card" style="display:none;" aria-label="Study comfort progress">
+    <section id="progressSection" class="progress-card" style="display:none;" aria-label="Study comfort progress and saved topics">
       <div class="progress-header">
         <span id="progressLabel">💙 0 of 0 cards mastered!</span>
-        <span id="progressMessage" style="color: var(--accent-dark); font-size: 0.84rem;">Take it slow, Babyyy~</span>
+        <button id="progressMessage" class="progress-comfy-pill" type="button" aria-haspopup="dialog" aria-controls="savedTopicsModal" title="Tap to open 💙 Saved Topics">0% comfy! ▾</button>
       </div>
       <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBar">
         <div id="progressFill" class="progress-fill"></div>
@@ -2592,6 +2833,19 @@
     </div>
   </div>
 
+  <!-- Modal 5: 💙 Saved Topics Mobile Slide-Up List -->
+  <div id="savedTopicsModal" class="modal-backdrop saved-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="savedTopicsModalTitle">
+    <div class="modal saved-sheet-modal">
+      <div class="saved-sheet-handle" aria-hidden="true"></div>
+      <div class="modal-header">
+        <h2 id="savedTopicsModalTitle" class="modal-title">💙 Saved Topics</h2>
+        <button class="modal-close" type="button" data-close="savedTopicsModal" aria-label="Close Saved Topics">✕</button>
+      </div>
+      <p id="savedTopicsSub" class="saved-sheet-sub">Tap any topic below to jump straight back to where you left off~</p>
+      <div id="savedTopicsList" class="saved-topics-list"></div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
 
@@ -2602,6 +2856,7 @@
       /* ==================== CONSTANTS & STORAGE KEYS ==================== */
       const STORAGE_KEYS = {
         MODULES: 'capycrim_modules_v1',
+        LAST_SESSION: 'capycrim_session_v1',
         THEME: 'capycrim_theme_v1',
         BIG_TEXT: 'capycrim_bigtext_v1',
         API_KEY: 'capycrim_gemini_key_v1',
@@ -2773,6 +3028,7 @@
         selectedSubject: 'All',
         searchQuery: '',
         quoteIndex: 0,
+        lastActiveModuleId: null,
         moduleUi: {},
         speakingKey: null,
         flashcardDeck: [],
@@ -2864,6 +3120,9 @@
         exportJsonBtn: $('exportJsonBtn'),
         importJsonInput: $('importJsonInput'),
         clearAllBtn: $('clearAllBtn'),
+        savedTopicsModal: $('savedTopicsModal'),
+        savedTopicsSub: $('savedTopicsSub'),
+        savedTopicsList: $('savedTopicsList'),
         toastWrap: $('toastWrap')
       };
 
@@ -2956,9 +3215,63 @@
           : '🌱 Ready to start!';
       }
 
-      function saveModules() {
+      function saveModules(silent = false) {
         try { localStorage.setItem(STORAGE_KEYS.MODULES, JSON.stringify(state.modules)); }
-        catch { showToast('Storage is nearly full—try exporting a JSON backup first 💙'); }
+        catch {
+          if (!silent) showToast('Storage is nearly full—try exporting a JSON backup first 💙');
+        }
+      }
+
+      function saveSessionState() {
+        try {
+          const safeUi = {};
+          for (const [id, ui] of Object.entries(state.moduleUi || {})) {
+            if (!ui || typeof ui !== 'object') continue;
+            safeUi[id] = {
+              focusMode: Boolean(ui.focusMode),
+              cardIndex: Math.max(0, Number(ui.cardIndex) || 0),
+              cheatOpen: Boolean(ui.cheatOpen)
+            };
+          }
+          localStorage.setItem(STORAGE_KEYS.LAST_SESSION, JSON.stringify({
+            lastActiveModuleId: state.lastActiveModuleId || null,
+            activeTab: ['notes', 'flashcards', 'quiz', 'match'].includes(state.activeTab) ? state.activeTab : 'notes',
+            moduleUi: safeUi,
+            savedAt: Date.now()
+          }));
+        } catch { /* ignore storage quota */ }
+      }
+
+      function loadSessionState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEYS.LAST_SESSION);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (!parsed || typeof parsed !== 'object') return;
+          if (['notes', 'flashcards', 'quiz', 'match'].includes(parsed.activeTab)) {
+            state.activeTab = parsed.activeTab;
+          }
+          if (parsed.moduleUi && typeof parsed.moduleUi === 'object') {
+            for (const [id, ui] of Object.entries(parsed.moduleUi)) {
+              if (!ui || typeof ui !== 'object') continue;
+              state.moduleUi[id] = {
+                focusMode: Boolean(ui.focusMode),
+                cardIndex: Math.max(0, Number(ui.cardIndex) || 0),
+                cheatOpen: Boolean(ui.cheatOpen)
+              };
+            }
+          }
+          if (typeof parsed.lastActiveModuleId === 'string' && parsed.lastActiveModuleId) {
+            state.lastActiveModuleId = parsed.lastActiveModuleId;
+          }
+        } catch { /* ignore corrupted session */ }
+      }
+
+      function markActiveModule(mod) {
+        if (!mod || !mod.id) return;
+        mod.lastStudiedAt = Date.now();
+        state.lastActiveModuleId = mod.id;
+        saveSessionState();
       }
 
       function shuffleArray(arr) {
@@ -3767,7 +4080,13 @@
             cardTitle: title,
             title,
             cardType: 'Comparison Table',
-            whyItMatters,
+            whyItMatters: whyItMatters || `Compare all ${rows.length} key items in ${title} so you never mix them up on exams.`,
+            simpleMeaning: String(c.simpleMeaning || c.meaning || '').trim(),
+            meaning: String(c.simpleMeaning || c.meaning || '').trim(),
+            importantWords: Array.isArray(c.importantWords) ? splitTermEntries(c.importantWords) : [],
+            simpleExample: String(c.simpleExample || c.example || '').trim(),
+            example: String(c.simpleExample || c.example || '').trim(),
+            examCue: String(c.examCue || '').trim(),
             memoryAcronym: acronym,
             acronym,
             memoryTrick: memoryTrick || acronym,
@@ -3843,75 +4162,98 @@
       }
 
       function normalizeModule(raw) {
-        if (!raw || typeof raw !== 'object') return null;
-        const subject = String(raw.subjectName || raw.subject || 'General Studies').trim() || 'General Studies';
-        const title = String(raw.lessonTitle || raw.title || 'Study Lesson').trim();
+        try {
+          if (!raw || typeof raw !== 'object') return null;
+          const subject = String(raw.subjectName || raw.subject || 'General Studies').trim() || 'General Studies';
+          const title = String(raw.lessonTitle || raw.title || 'Study Lesson').trim() || 'Study Lesson';
 
-        let cards = extractAndNormalizeCards(raw);
+          let cards = extractAndNormalizeCards(raw);
 
-        // Legacy v1 card fallback normalization (only for already-saved older localStorage items)
-        if (!cards.length && raw.easyMeaning) {
-          const legacyCard = normalizeSingleCardObj({
-            kind: 'concept',
-            cardTitle: title,
-            cardType: 'Concept',
-            simpleMeaning: String(raw.easyMeaning),
-            simpleExample: String(raw.realLifeExample || ''),
-            examKeywords: Array.isArray(raw.quickPoints) ? raw.quickPoints.slice(0, 3).map(String) : [title],
-            examQuestion: `What is ${title}?`,
-            examAnswer: String(raw.easyMeaning)
-          }, 0);
-          if (legacyCard) cards = [legacyCard];
-        }
+          // Legacy v1 card fallback normalization (only for already-saved older localStorage items)
+          if (!cards.length && raw.easyMeaning) {
+            const legacyCard = normalizeSingleCardObj({
+              kind: 'concept',
+              cardTitle: title,
+              cardType: 'Concept',
+              simpleMeaning: String(raw.easyMeaning),
+              simpleExample: String(raw.realLifeExample || ''),
+              examKeywords: Array.isArray(raw.quickPoints) ? raw.quickPoints.slice(0, 3).map(String) : [title],
+              examQuestion: `What is ${title}?`,
+              examAnswer: String(raw.easyMeaning)
+            }, 0);
+            if (legacyCard) cards = [legacyCard];
+          }
 
-        const csRaw = raw.cheatSheet && typeof raw.cheatSheet === 'object' ? raw.cheatSheet : {};
-        const cheatSheet = {
-          scholars: Array.isArray(csRaw.scholars) ? csRaw.scholars.filter(x => x && x.who) : [],
-          lawsFormulas: Array.isArray(csRaw.lawsFormulas) ? csRaw.lawsFormulas.filter(x => x && x.item) : [],
-          enumerations: Array.isArray(csRaw.enumerations) ? csRaw.enumerations.filter(x => x && x.title && Array.isArray(x.items)) : [],
-          keyTerms: Array.isArray(csRaw.keyTerms) ? csRaw.keyTerms.filter(x => x && x.term) : []
-        };
-
-        let quizList = [];
-        if (Array.isArray(raw.quiz)) quizList = raw.quiz;
-        else if (raw.quiz && typeof raw.quiz === 'object' && raw.quiz.question) quizList = [raw.quiz];
-        quizList = quizList
-          .filter(q => q && q.question && Array.isArray(q.options) && q.options.length >= 2)
-          .map(q => ({
-            question: cleanGeneratedText(String(q.question)).replace(/\*\*/g, ''),
-            options: q.options.slice(0, 4).map(o => cleanGeneratedText(String(o)).replace(/\*\*/g, '')),
-            correctIndex: Math.min(q.options.length - 1, Math.max(0, Number(q.correctIndex) || 0)),
-            explanation: cleanGeneratedText(String(q.explanation || '')),
-            fromKnowledgeCheck: Boolean(q.fromKnowledgeCheck)
+          // Ensure every normalized card has full safe defaults so saved modules never break
+          cards = cards.map(card => ({
+            ...card,
+            whyItMatters: String(card.whyItMatters || ''),
+            simpleMeaning: String(card.simpleMeaning || card.meaning || ''),
+            meaning: String(card.simpleMeaning || card.meaning || ''),
+            importantWords: Array.isArray(card.importantWords) ? card.importantWords : [],
+            memoryTrick: String(card.memoryTrick || card.memoryAcronym || ''),
+            simpleExample: String(card.simpleExample || card.example || ''),
+            example: String(card.simpleExample || card.example || ''),
+            examCue: String(card.examCue || '')
           }));
 
-        const flashcards = Array.isArray(raw.flashcards)
-          ? raw.flashcards.filter(fc => fc && fc.front && fc.back).map(fc => ({
-              front: cleanGeneratedText(String(fc.front)).replace(/\*\*/g, ''),
-              back: cleanGeneratedText(String(fc.back)).replace(/\*\*/g, '')
-            }))
-          : [];
+          const csRaw = raw.cheatSheet && typeof raw.cheatSheet === 'object' ? raw.cheatSheet : {};
+          const cheatSheet = {
+            scholars: Array.isArray(csRaw.scholars) ? csRaw.scholars.filter(x => x && x.who) : [],
+            lawsFormulas: Array.isArray(csRaw.lawsFormulas) ? csRaw.lawsFormulas.filter(x => x && x.item) : [],
+            enumerations: Array.isArray(csRaw.enumerations) ? csRaw.enumerations.filter(x => x && x.title && Array.isArray(x.items)) : [],
+            keyTerms: Array.isArray(csRaw.keyTerms) ? csRaw.keyTerms.filter(x => x && x.term) : []
+          };
 
-        const rawDone = Array.isArray(raw.completedCards)
-          ? raw.completedCards
-          : (raw.comfy ? cards.map((_, i) => i) : []);
-        const completedCards = rawDone.filter(i => Number.isInteger(i) && i >= 0 && i < cards.length);
+          let quizList = [];
+          if (Array.isArray(raw.quiz)) quizList = raw.quiz;
+          else if (raw.quiz && typeof raw.quiz === 'object' && raw.quiz.question) quizList = [raw.quiz];
+          quizList = quizList
+            .filter(q => q && q.question && Array.isArray(q.options) && q.options.length >= 2)
+            .map(q => ({
+              question: cleanGeneratedText(String(q.question)).replace(/\*\*/g, ''),
+              options: q.options.slice(0, 4).map(o => cleanGeneratedText(String(o)).replace(/\*\*/g, '')),
+              correctIndex: Math.min(q.options.length - 1, Math.max(0, Number(q.correctIndex) || 0)),
+              explanation: cleanGeneratedText(String(q.explanation || '')),
+              fromKnowledgeCheck: Boolean(q.fromKnowledgeCheck)
+            }));
 
-        return {
-          id: raw.id || generateId(),
-          subject,
-          title,
-          overallSummary: String(raw.overallSummary || '').trim(),
-          cheatSheet,
-          cards,
-          flashcards,
-          quiz: quizList,
-          knowledgeCheckCount: Number(raw.knowledgeCheckCount) || quizList.filter(q => q.fromKnowledgeCheck).length,
-          originalText: String(raw.originalText || ''),
-          completedCards,
-          comfy: Boolean(raw.comfy || (cards.length > 0 && completedCards.length === cards.length)),
-          createdAt: raw.createdAt || Date.now()
-        };
+          const flashcards = Array.isArray(raw.flashcards)
+            ? raw.flashcards.filter(fc => fc && fc.front && fc.back).map(fc => ({
+                front: cleanGeneratedText(String(fc.front)).replace(/\*\*/g, ''),
+                back: cleanGeneratedText(String(fc.back)).replace(/\*\*/g, '')
+              }))
+            : [];
+
+          const rawDone = Array.isArray(raw.completedCards)
+            ? raw.completedCards
+            : [];
+          const completedCards = [...new Set(rawDone.filter(i => Number.isInteger(i) && i >= 0 && i < cards.length))];
+
+          const createdAt = Number(raw.createdAt) || Date.now();
+          const savedAt = Number(raw.savedAt) || (raw.comfy ? createdAt : 0);
+          const lastStudiedAt = Number(raw.lastStudiedAt) || savedAt || createdAt;
+
+          return {
+            id: raw.id || generateId(),
+            subject,
+            title,
+            overallSummary: String(raw.overallSummary || '').trim(),
+            cheatSheet,
+            cards,
+            flashcards,
+            quiz: quizList,
+            knowledgeCheckCount: Number(raw.knowledgeCheckCount) || quizList.filter(q => q.fromKnowledgeCheck).length,
+            originalText: String(raw.originalText || ''),
+            completedCards,
+            comfy: Boolean(raw.comfy || (cards.length > 0 && completedCards.length === cards.length)),
+            createdAt,
+            savedAt,
+            lastStudiedAt
+          };
+        } catch {
+          return null;
+        }
       }
 
       function loadModules() {
@@ -3920,7 +4262,14 @@
           if (!raw) return [];
           const parsed = JSON.parse(raw);
           if (!Array.isArray(parsed)) return [];
-          return parsed.map(normalizeModule).filter(Boolean);
+          const normalized = [];
+          for (const item of parsed) {
+            try {
+              const mod = normalizeModule(item);
+              if (mod) normalized.push(mod);
+            } catch { /* skip broken item without losing other saved topics */ }
+          }
+          return normalized;
         } catch {
           return [];
         }
@@ -4469,9 +4818,11 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
 
         let totalCards = 0;
         let doneCards = 0;
+        let comfyCount = 0;
         for (const m of state.modules) {
           totalCards += (m.cards || []).length;
           doneCards += (m.completedCards || []).length;
+          if (m.comfy) comfyCount++;
         }
 
         const pct = totalCards ? Math.round((doneCards / totalCards) * 100) : 0;
@@ -4479,13 +4830,15 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
         els.progressBar.setAttribute('aria-valuenow', String(pct));
         els.progressFill.style.width = `${pct}%`;
 
-        if (doneCards === 0) {
-          els.progressMessage.textContent = 'Take it slow, Babyyy—tap "Got it! ✅" as each card clicks~';
-        } else if (doneCards === totalCards) {
-          els.progressMessage.textContent = 'All cards mastered!! Exam-ready, Zukieee! 🦫🎉💙';
+        if (comfyCount > 0) {
+          els.progressMessage.textContent = `${pct}% comfy! • ${comfyCount} 💙 ▾`;
         } else {
-          els.progressMessage.textContent = `${pct}% comfy! One cozy card at a time~ ✨`;
+          els.progressMessage.textContent = `${pct}% comfy! • ${totalModules} saved ▾`;
         }
+        els.progressMessage.setAttribute(
+          'aria-label',
+          `${pct}% comfy. Open Saved Topics list (${comfyCount} marked comfy, ${totalModules} total saved)`
+        );
 
         const dynamicSubjects = getDynamicSubjects();
         if (state.selectedSubject !== 'All' && !dynamicSubjects.some(([s]) => s === state.selectedSubject)) {
@@ -5420,6 +5773,113 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
         setTimeout(() => els.rawTextInput.focus(), 80);
       }
 
+      function renderSavedTopicsModal() {
+        const totalTopics = state.modules.length;
+        const comfyTopics = state.modules.filter(m => m.comfy);
+        if (!totalTopics) {
+          els.savedTopicsSub.textContent = 'Paste any lesson and tap 🤍 Mark Comfy to pin your favorites right here~';
+          els.savedTopicsList.innerHTML = `
+            <div class="saved-empty-note">
+              🦫 No saved topics yet! Paste your first lesson and Capy will automatically save every card, Cheat Sheet, flashcard, and quiz on your phone 💙
+            </div>
+          `;
+          return;
+        }
+
+        els.savedTopicsSub.textContent = comfyTopics.length > 0
+          ? `${comfyTopics.length} 💙 Comfy • ${totalTopics} total saved on this device. Tap any topic to jump right in~`
+          : `${totalTopics} topic${totalTopics === 1 ? '' : 's'} auto-saved on this device. Tap 🤍 Mark Comfy on any lesson to pin it at the top!`;
+
+        // Comfy-marked topics first (most recently saved/studied first), then all other auto-saved topics
+        const ordered = [...state.modules].sort((a, b) => {
+          if (Boolean(a.comfy) !== Boolean(b.comfy)) return a.comfy ? -1 : 1;
+          const timeA = Number(a.lastStudiedAt || a.savedAt || a.createdAt || 0);
+          const timeB = Number(b.lastStudiedAt || b.savedAt || b.createdAt || 0);
+          return timeB - timeA;
+        });
+
+        els.savedTopicsList.innerHTML = ordered.map(mod => {
+          const total = (mod.cards || []).length;
+          const done = (mod.completedCards || []).length;
+          const pct = total ? Math.round((done / total) * 100) : 0;
+          const isRecent = state.lastActiveModuleId === mod.id;
+          const fcCount = (mod.flashcards || []).length;
+          const qCount = (mod.quiz || []).length;
+          return `
+            <button type="button" class="saved-topic-item ${mod.comfy ? 'is-comfy' : ''}" data-saved-jump="${escapeHTML(mod.id)}">
+              <div class="saved-topic-top">
+                <div class="saved-topic-badges">
+                  <span class="subject-tag">📚 ${escapeHTML(mod.subject)}</span>
+                  ${mod.comfy ? '<span class="saved-comfy-pill">💙 Comfy!</span>' : `<span class="saved-pct-pill">${pct}% done</span>`}
+                  ${isRecent ? '<span class="saved-recent-pill">✨ Last studied</span>' : ''}
+                </div>
+                <span style="font-size:0.8rem; font-weight:800; color:var(--accent-dark);">Open →</span>
+              </div>
+              <div class="saved-topic-title">${escapeHTML(mod.title)}</div>
+              <div class="saved-topic-meta">
+                <span>${done}/${total} cards${fcCount ? ` • ${fcCount} flashcards` : ''}${qCount ? ` • ${qCount} quiz Qs` : ''}</span>
+                <div class="saved-topic-bar-wrap">
+                  <span>${pct}%</span>
+                  <div class="mini-track"><div class="mini-fill" style="width:${pct}%"></div></div>
+                </div>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function openSavedTopicsModal() {
+        renderSavedTopicsModal();
+        openModal(els.savedTopicsModal);
+      }
+
+      function jumpToSavedTopic(moduleId, opts = {}) {
+        const mod = state.modules.find(m => m.id === moduleId);
+        if (!mod) return;
+        const { fromModal = true, silent = false } = opts;
+        if (fromModal) closeModal(els.savedTopicsModal);
+
+        let filtersChanged = false;
+        if (state.selectedSubject !== 'All' && state.selectedSubject !== mod.subject) {
+          state.selectedSubject = 'All';
+          filtersChanged = true;
+        }
+        if (state.searchQuery) {
+          state.searchQuery = '';
+          els.searchInput.value = '';
+          els.clearSearchBtn.style.display = 'none';
+          filtersChanged = true;
+        }
+        if (state.activeTab !== 'notes') {
+          state.activeTab = 'notes';
+          filtersChanged = true;
+        }
+
+        markActiveModule(mod);
+        saveModules(true);
+        if (filtersChanged || fromModal) {
+          renderAll(filtersChanged);
+        }
+
+        requestAnimationFrame(() => {
+          const cards = els.mainContent.querySelectorAll('.lesson-card');
+          let targetEl = null;
+          for (const el of cards) {
+            if (el.getAttribute('data-id') === moduleId) {
+              targetEl = el;
+              break;
+            }
+          }
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: silent ? 'auto' : 'smooth', block: 'start' });
+            if (!silent) {
+              targetEl.classList.add('jump-highlight');
+              setTimeout(() => targetEl.classList.remove('jump-highlight'), 1400);
+            }
+          }
+        });
+      }
+
       function openTutorModal(moduleId) {
         const mod = state.modules.find(m => m.id === moduleId);
         if (!mod) return;
@@ -5583,8 +6043,20 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
       document.querySelectorAll('.tab-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           state.activeTab = btn.dataset.tab;
+          saveSessionState();
           renderActiveTab();
         });
+      });
+
+      els.progressSection.addEventListener('click', () => {
+        if (state.modules.length > 0) openSavedTopicsModal();
+      });
+
+      els.savedTopicsList.addEventListener('click', (e) => {
+        const item = e.target.closest('[data-saved-jump]');
+        if (!item) return;
+        const targetId = item.getAttribute('data-saved-jump');
+        if (targetId) jumpToSavedTopic(targetId, { fromModal: true, silent: false });
       });
 
       els.openPasteBtn.addEventListener('click', openPasteModal);
@@ -5719,23 +6191,29 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
           sendTutorQuestion(deepPrompt);
         } else if (action === 'toggle-cheat') {
           ui.cheatOpen = !ui.cheatOpen;
+          markActiveModule(mod);
           renderNotesTab();
         } else if (action === 'set-focus') {
           ui.focusMode = btn.dataset.mode === 'focus';
+          markActiveModule(mod);
           renderNotesTab();
         } else if (action === 'focus-prev') {
           stopSpeaking();
           ui.cardIndex = Math.max(0, ui.cardIndex - 1);
+          markActiveModule(mod);
           renderNotesTab();
         } else if (action === 'focus-next') {
           stopSpeaking();
           ui.cardIndex = Math.min(mod.cards.length - 1, ui.cardIndex + 1);
+          markActiveModule(mod);
           renderNotesTab();
         } else if (action === 'focus-jump') {
           stopSpeaking();
           ui.cardIndex = Math.min(mod.cards.length - 1, Math.max(0, Number(btn.dataset.idx) || 0));
+          markActiveModule(mod);
           renderNotesTab();
         } else if (action === 'listen') {
+          markActiveModule(mod);
           toggleSpeakCard(id, Number(btn.dataset.idx), btn);
         } else if (action === 'gotit') {
           const idx = Number(btn.dataset.idx);
@@ -5750,23 +6228,26 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
             awardTreats(1, milestoneMsg);
             if (mod.completedCards.length === mod.cards.length) {
               mod.comfy = true;
+              mod.savedAt = Date.now();
               spawnConfetti();
             }
           } else {
             mod.completedCards.splice(pos, 1);
             mod.comfy = false;
           }
+          markActiveModule(mod);
           saveModules();
           renderAll(false);
         } else if (action === 'comfy') {
           mod.comfy = !mod.comfy;
           if (mod.comfy) {
-            mod.completedCards = mod.cards.map((_, i) => i);
+            mod.savedAt = Date.now();
             spawnFloatingHearts(btn);
-            awardTreats(1, 'Marked whole lesson 💙 Comfy!');
+            awardTreats(1, 'Saved to 💙 Comfy! Tap "% comfy!" anytime to jump back');
           } else {
-            mod.completedCards = [];
+            showToast('Removed Comfy pin — your card progress is still saved 💙');
           }
+          markActiveModule(mod);
           saveModules();
           renderAll(false);
         } else if (action === 'peek') {
@@ -5782,7 +6263,11 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
             stopSpeaking();
             state.modules = state.modules.filter(m => m.id !== id);
             delete state.moduleUi[id];
+            if (state.lastActiveModuleId === id) {
+              state.lastActiveModuleId = state.modules[0]?.id || null;
+            }
             saveModules();
+            saveSessionState();
             renderAll(true);
             showToast('Lesson removed 🦫');
           }
@@ -6420,6 +6905,7 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
             cardIndex: 0,
             cheatOpen: true
           };
+          markActiveModule(newMod);
           saveModules();
           awardTreats(totalChunks > 1 ? 2 : 1);
 
@@ -6455,6 +6941,7 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
                 cardIndex: 0,
                 cheatOpen: true
               };
+              markActiveModule(offlineMod);
               saveModules();
               awardTreats(1);
 
@@ -6608,7 +7095,9 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
         stopSpeaking();
         state.modules = [];
         state.moduleUi = {};
+        state.lastActiveModuleId = null;
         saveModules();
+        saveSessionState();
         resetClearButton();
         closeModal(els.shareModal);
         renderAll(true);
@@ -6633,16 +7122,41 @@ Use ONLY facts from the source notes. Ignore webpage/LMS navigation clutter. Zer
       });
 
       window.addEventListener('hashchange', checkIncomingStudyHash);
-      window.addEventListener('beforeunload', stopSpeaking);
+      window.addEventListener('beforeunload', () => {
+        stopSpeaking();
+        saveModules(true);
+        saveSessionState();
+      });
+      window.addEventListener('pagehide', () => {
+        stopSpeaking();
+        saveModules(true);
+        saveSessionState();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          saveModules(true);
+          saveSessionState();
+        }
+      });
 
       /* ==================== INIT ==================== */
       state.modules = loadModules();
       state.rewards = loadRewards();
+      loadSessionState();
+      if (state.lastActiveModuleId && !state.modules.some(m => m.id === state.lastActiveModuleId)) {
+        state.lastActiveModuleId = state.modules[0]?.id || null;
+      }
       els.quoteText.textContent = getNextShuffleBagNote();
       applyPreferences();
       renderAll(true);
       checkServerAiStatus();
       checkIncomingStudyHash();
+      if (!window.location.hash.startsWith('#study=') && state.activeTab === 'notes' && state.lastActiveModuleId && state.modules.length > 1) {
+        const idx = state.modules.findIndex(m => m.id === state.lastActiveModuleId);
+        if (idx > 0) {
+          jumpToSavedTopic(state.lastActiveModuleId, { fromModal: false, silent: true });
+        }
+      }
     })();
   </script>
 </body>
